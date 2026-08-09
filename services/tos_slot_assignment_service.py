@@ -74,36 +74,34 @@ class AssignedSlot:
 # SOFT-PREFERENCE MAPPING CONFIGURATION
 # ======================================================
 
+# WHY THIS MAPPING?
+#
+# This mapping aligns cognitive complexity with assessment format:
+#
+# Remember:
+# - Recall facts → MCQ (quick check) or Identification (match)
+# - Prefers: MCQ (fastest verification), Identification (pattern matching)
+#
+# Understand:
+# - Explain concepts → MCQ (comprehension check) or Short Answer
+# - Prefers: MCQ (concept verification), Short Answer (explain reasoning)
+#
+# Apply:
+# - Use knowledge in context → MCQ (simulated scenario) or Problem Solving
+# - Prefers: MCQ (scenario-based), Problem Solving (hands-on application)
+#
+# Analyze:
+# - Break down components → Short Answer (explain) or Problem Solving
+# - Prefers: Short Answer (written analysis), Problem Solving (complex steps)
+#
+# Evaluate:
+# - Judge and justify → Essay (deep argument) or Problem Solving (critical thinking)
+# - Prefers: Essay (extended argument), Problem Solving (judgment with evidence)
+#
+# Create:
+# - Produce original work → Essay (written composition) or Drawing (visual design)
+# - Prefers: Essay (new composition), Drawing (design/visualization)
 PREFERRED_TYPES = {
-    """
-    WHY THIS MAPPING?
-    
-    This mapping aligns cognitive complexity with assessment format:
-    
-    Remember:
-    - Recall facts → MCQ (quick check) or Identification (match)
-    - Prefers: MCQ (fastest verification), Identification (pattern matching)
-    
-    Understand:
-    - Explain concepts → MCQ (comprehension check) or Short Answer
-    - Prefers: MCQ (concept verification), Short Answer (explain reasoning)
-    
-    Apply:
-    - Use knowledge in context → MCQ (simulated scenario) or Problem Solving
-    - Prefers: MCQ (scenario-based), Problem Solving (hands-on application)
-    
-    Analyze:
-    - Break down components → Short Answer (explain) or Problem Solving
-    - Prefers: Short Answer (written analysis), Problem Solving (complex steps)
-    
-    Evaluate:
-    - Judge and justify → Essay (deep argument) or Problem Solving (critical thinking)
-    - Prefers: Essay (extended argument), Problem Solving (judgment with evidence)
-    
-    Create:
-    - Produce original work → Essay (written composition) or Drawing (visual design)
-    - Prefers: Essay (new composition), Drawing (design/visualization)
-    """
     "Remember": ["MCQ", "Identification"],
     "Understand": ["MCQ", "Short Answer"],
     "Apply": ["MCQ", "Problem Solving"],

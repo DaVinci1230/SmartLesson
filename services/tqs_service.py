@@ -537,7 +537,7 @@ Return ONLY the JSON array, with NO other text."""
         logger.debug(f"Prompt length: {len(prompt)} chars")
         
         response = client.models.generate_content(
-            model="gemini-2.0-flash",
+            model="gemini-3.6-flash",
             contents=prompt
         )
         
@@ -620,6 +620,7 @@ Return ONLY the JSON array, with NO other text."""
                 # Create enriched question with metadata from slot
                 question = {
                     "question_number": 0,  # Assigned later
+                    "slot_id": slot.get("slot_id"),
                     "outcome_id": slot.get("outcome_id", 0),
                     "outcome_text": outcome,
                     # REQUIRED: Both field name variants for compatibility
@@ -831,10 +832,10 @@ Make the question challenging but fair."""
             
             try:
                 logger.info(f"Calling Gemini API for MCQ...")
-                logger.debug(f"[API CALL] Model: gemini-2.0-flash, Prompt length: {len(prompt)} chars")
+                logger.debug(f"[API CALL] Model: gemini-3.6-flash, Prompt length: {len(prompt)} chars")
                 
                 response = client.models.generate_content(
-                    model="gemini-2.0-flash",
+                    model="gemini-3.6-flash",
                     contents=prompt
                 )
                 
@@ -859,6 +860,7 @@ Make the question challenging but fair."""
                 # NOTE: Do NOT rely on AI for structural metadata (type, bloom_level, points, outcome)
                 question = {
                     "question_number": 0,  # Will be assigned later
+                    "slot_id": slot.get("slot_id"),
                     "outcome_id": slot.get("outcome_id", 0),
                     "outcome_text": outcome,
                     # REQUIRED: Include both field name variants for compatibility
@@ -932,10 +934,10 @@ If rubric not provided, return null for rubric field."""
             
             try:
                 logger.info(f"Calling Gemini API for Short Answer...")
-                logger.debug(f"[API CALL] Model: gemini-2.0-flash, Prompt length: {len(prompt)} chars")
+                logger.debug(f"[API CALL] Model: gemini-3.6-flash, Prompt length: {len(prompt)} chars")
                 
                 response = client.models.generate_content(
-                    model="gemini-2.0-flash",
+                    model="gemini-3.6-flash",
                     contents=prompt
                 )
                 
@@ -963,6 +965,7 @@ If rubric not provided, return null for rubric field."""
                 
                 question = {
                     "question_number": 0,
+                    "slot_id": slot.get("slot_id"),
                     "outcome_id": slot.get("outcome_id", 0),
                     "outcome_text": outcome,
                     # REQUIRED: Include both field name variants for compatibility
@@ -1029,10 +1032,10 @@ Return ONLY valid JSON:
             
             try:
                 logger.info(f"Calling Gemini API for Essay...")
-                logger.debug(f"[API CALL] Model: gemini-2.0-flash, Prompt length: {len(prompt)} chars")
+                logger.debug(f"[API CALL] Model: gemini-3.6-flash, Prompt length: {len(prompt)} chars")
                 
                 response = client.models.generate_content(
-                    model="gemini-2.0-flash",
+                    model="gemini-3.6-flash",
                     contents=prompt
                 )
                 
@@ -1059,6 +1062,7 @@ Return ONLY valid JSON:
                 
                 question = {
                     "question_number": 0,
+                    "slot_id": slot.get("slot_id"),
                     "outcome_id": slot.get("outcome_id", 0),
                     "outcome_text": outcome,
                     # REQUIRED: Include both field name variants for compatibility
@@ -1123,10 +1127,10 @@ Return ONLY valid JSON:
             
             try:
                 logger.info(f"Calling Gemini API for Problem Solving...")
-                logger.debug(f"[API CALL] Model: gemini-2.0-flash, Prompt length: {len(prompt)} chars")
+                logger.debug(f"[API CALL] Model: gemini-3.6-flash, Prompt length: {len(prompt)} chars")
                 
                 response = client.models.generate_content(
-                    model="gemini-2.0-flash",
+                    model="gemini-3.6-flash",
                     contents=prompt
                 )
                 
@@ -1153,6 +1157,7 @@ Return ONLY valid JSON:
                 
                 question = {
                     "question_number": 0,
+                    "slot_id": slot.get("slot_id"),
                     "outcome_id": slot.get("outcome_id", 0),
                     "outcome_text": outcome,
                     # REQUIRED: Include both field name variants for compatibility
@@ -1217,10 +1222,10 @@ Return ONLY valid JSON:
             
             try:
                 logger.info(f"Calling Gemini API for Drawing...")
-                logger.debug(f"[API CALL] Model: gemini-2.0-flash, Prompt length: {len(prompt)} chars")
+                logger.debug(f"[API CALL] Model: gemini-3.6-flash, Prompt length: {len(prompt)} chars")
                 
                 response = client.models.generate_content(
-                    model="gemini-2.0-flash",
+                    model="gemini-3.6-flash",
                     contents=prompt
                 )
                 
@@ -1247,6 +1252,7 @@ Return ONLY valid JSON:
                 
                 question = {
                     "question_number": 0,
+                    "slot_id": slot.get("slot_id"),
                     "outcome_id": slot.get("outcome_id", 0),
                     "outcome_text": outcome,
                     # REQUIRED: Include both field name variants for compatibility

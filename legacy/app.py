@@ -2,6 +2,7 @@ import streamlit as st
 from services.tos_service import generate_tos
 from services.export_service import export_tos_exact_format
 from services.pdf_service import extract_syllabus_details
+from services.exceptions import PDFParsingError
 from services.tqs_export_service import tqs_export_service
 
 from services.question_type_service import (
@@ -32,6 +33,7 @@ import json
 import uuid
 import random
 import logging
+import bcrypt
 from typing import Dict, Tuple, Any
 
 logger = logging.getLogger(__name__)
@@ -39,8 +41,8 @@ logger = logging.getLogger(__name__)
 # ======================================================
 # AUTH HELPERS
 # ======================================================
-AUTH_USERNAME = "admin"
-AUTH_PASSWORD = "smart123"
+ADMIN_USERNAME = os.getenv("ADMIN_USERNAME")
+ADMIN_PASSWORD_HASH = os.getenv("ADMIN_PASSWORD_HASH")
 
 def init_auth_state() -> None:
     if "is_authenticated" not in st.session_state:
@@ -49,7 +51,15 @@ def init_auth_state() -> None:
         st.session_state.login_error = ""
 
 def authenticate_user(username: str, password: str) -> bool:
-    return username == AUTH_USERNAME and password == AUTH_PASSWORD
+    if not ADMIN_USERNAME or not ADMIN_PASSWORD_HASH:
+        return False
+    if username != ADMIN_USERNAME:
+        return False
+    try:
+        return bcrypt.checkpw(password.encode("utf-8"), ADMIN_PASSWORD_HASH.encode("utf-8"))
+    except ValueError:
+        # ADMIN_PASSWORD_HASH is not a valid bcrypt hash
+        return False
 
 def render_login_page() -> None:
     st.title("SmartLesson Login")
@@ -296,8 +306,11 @@ with main_tabs[1]:
             
             with st.spinner(f"📖 Extracting syllabus details for {selected_exam_term}... (Optimized)"):
                 # Use cached extraction with exam_term parameter
-                extracted = cached_extract_syllabus(pdf_bytes, exam_term=selected_exam_term)
-                
+                try:
+                    extracted = cached_extract_syllabus(pdf_bytes, exam_term=selected_exam_term)
+                except PDFParsingError as e:
+                    extracted = {"error": str(e)}
+
                 if "error" not in extracted:
                     # Check if already processed (don't reprocess) - BUT DO refresh if exam_term changed
                     if "pdf_processing_done" not in st.session_state or outcomes_need_refresh:
@@ -1440,7 +1453,7 @@ with assess_tabs[4]:
                     - 💳 Upgrade to a paid plan at [Google AI Studio](https://aistudio.google.com/)
                     - 🔑 Use a different API key with available quota
                     
-                    **Note:** The app uses `gemini-2.0-flash` model.
+                    **Note:** The app uses `gemini-3.6-flash` model.
                     """)
                 else:
                     st.error(f"❌ Error generating questions: {error_str}")

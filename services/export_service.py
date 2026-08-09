@@ -31,13 +31,13 @@ blooms = [b.upper() for b in BLOOM_ORDER]
 # DEPRECATED FUNCTION (for backward compatibility)
 # ======================================================
 
-def export_tos_exact_format(meta, outcomes, tos_matrix, total_items, total_points):
+def export_tos_exact_format(meta, outcomes, tos_matrix, total_items, total_points, points_matrix=None):
     """
     DEPRECATED: Use export_tos_fixed_template() instead.
-    
+
     This function is preserved for backward compatibility but now
     delegates to the fixed template renderer.
     """
-    return export_tos_fixed_template(meta, outcomes, tos_matrix, total_items, total_points)
+    return export_tos_fixed_template(meta, outcomes, tos_matrix, total_items, total_points, points_matrix=points_matrix)
 
 

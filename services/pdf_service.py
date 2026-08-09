@@ -2,6 +2,8 @@ import re
 from PyPDF2 import PdfReader
 import io
 
+from services.exceptions import PDFParsingError
+
 
 def extract_syllabus_details(pdf_file, exam_term="Midterm"):
     """
@@ -207,13 +209,5 @@ def extract_syllabus_details(pdf_file, exam_term="Midterm"):
         return result
     
     except Exception as e:
-        return {
-            "error": str(e),
-            "course_code": "",
-            "course_title": "",
-            "semester": "",
-            "academic_year": "",
-            "instructor": "",
-            "learning_outcomes": []
-        }
+        raise PDFParsingError(str(e)) from e
 

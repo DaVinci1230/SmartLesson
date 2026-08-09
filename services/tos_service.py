@@ -149,44 +149,44 @@ def generate_tos_from_assigned_slots(assigned_slots):
             {
                 "outcome_id": int,
                 "outcome_text": str,
-                "bloom": str,
-                "type": str,
+                "bloom_level": str,
+                "question_type": str,
                 "points": float
             }
-    
+
     Returns:
         Tuple of (tos_matrix, bloom_totals, points_matrix)
         where:
-        - tos_matrix: {bloom: {outcome_id: item_count}}
-        - bloom_totals: {bloom: item_count}
-        - points_matrix: {bloom: {outcome_id: total_points}}
-    
+        - tos_matrix: {bloom_level: {outcome_id: item_count}}
+        - bloom_totals: {bloom_level: item_count}
+        - points_matrix: {bloom_level: {outcome_id: total_points}}
+
     INTEGRITY:
     - Total items = len(assigned_slots)
     - Total points = sum(slot["points"] for slot in assigned_slots)
-    - Each (outcome, bloom) pair computed from actual slots
+    - Each (outcome, bloom_level) pair computed from actual slots
     """
-    
+
     # Initialize empty matrices
     tos_items_matrix = {}
     tos_points_matrix = {}
-    
+
     # Initialize all cells to 0 to ensure complete structure
     for slot in assigned_slots:
-        bloom = slot["bloom"]
+        bloom = slot["bloom_level"]
         outcome_id = slot["outcome_id"]
-        
+
         if bloom not in tos_items_matrix:
             tos_items_matrix[bloom] = {}
             tos_points_matrix[bloom] = {}
-        
+
         if outcome_id not in tos_items_matrix[bloom]:
             tos_items_matrix[bloom][outcome_id] = 0
             tos_points_matrix[bloom][outcome_id] = 0
-    
+
     # Aggregate from assigned slots
     for slot in assigned_slots:
-        bloom = slot["bloom"]
+        bloom = slot["bloom_level"]
         outcome_id = slot["outcome_id"]
         points = slot["points"]
         
