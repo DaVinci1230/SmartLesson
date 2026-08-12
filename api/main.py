@@ -15,12 +15,18 @@ app = FastAPI(
 
 # Bearer-token auth (no cookies) means no CSRF surface, so allow_credentials stays
 # False; the origin allowlist is still explicit rather than a wildcard.
+#
+# expose_headers: browsers only expose a small CORS-safelisted set of response
+# headers to JS by default (Content-Disposition isn't one of them), so without
+# this, frontend code fetching a file download (TOS/export endpoints) can
+# never read the server-suggested filename -- it silently gets `null`.
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[FRONTEND_ORIGIN],
     allow_credentials=False,
     allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
     allow_headers=["Authorization", "Content-Type"],
+    expose_headers=["Content-Disposition"],
 )
 
 app.include_router(auth.router)

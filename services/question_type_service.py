@@ -75,6 +75,61 @@ class QuestionType:
 
 
 # ======================================================
+# CANONICAL TYPE NORMALIZATION
+# ======================================================
+#
+# get_default_question_types() (below) is the source of truth for the
+# external-facing display labels used throughout the app: the Question
+# Types wizard step, TOS slot assignment, and everything stored on a
+# generated question's `type`/`question_type` field. Consumers that need
+# to branch on *which* type something is (prompt selection, validation,
+# export formatting) should never compare against those display labels
+# directly -- a label change here would silently desync every scattered
+# `== "MCQ"` check elsewhere. Normalize to one of these stable ids instead.
+#
+# Historical bug this fixes: several consumers (tqs_service.py's prompt
+# selection in particular) were written against short-form labels ("MCQ",
+# "Drawing") that don't match the long-form labels this catalog actually
+# uses ("Multiple Choice (MCQ)", "Drawing/Diagram") -- so those branches
+# were silently unreachable for the real default catalog.
+
+CANONICAL_QUESTION_TYPES = (
+    "mcq",
+    "short_answer",
+    "essay",
+    "problem_solving",
+    "drawing_diagram",
+    "identification",
+)
+
+# Lowercased external label -> canonical id. Includes both the current
+# get_default_question_types() labels and known short-form aliases (old
+# data, or any other producer of `question_type` strings).
+_QUESTION_TYPE_ALIASES: Dict[str, str] = {
+    "multiple choice (mcq)": "mcq",
+    "mcq": "mcq",
+    "short answer": "short_answer",
+    "essay": "essay",
+    "problem solving": "problem_solving",
+    "drawing/diagram": "drawing_diagram",
+    "drawing": "drawing_diagram",
+    "identification": "identification",
+}
+
+
+def normalize_question_type(raw_type: Optional[str]) -> Optional[str]:
+    """
+    Map an external-facing question-type label to its canonical internal
+    id (see CANONICAL_QUESTION_TYPES). Returns None if the label is empty
+    or not recognized at all -- callers should treat that as "unknown
+    type" the same way they would an unmatched raw label before.
+    """
+    if not raw_type:
+        return None
+    return _QUESTION_TYPE_ALIASES.get(raw_type.strip().lower())
+
+
+# ======================================================
 # VALIDATION FUNCTIONS
 # ======================================================
 

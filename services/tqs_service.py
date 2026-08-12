@@ -48,6 +48,8 @@ from typing import List, Dict, Any, Optional, Tuple
 from datetime import datetime
 import jsonschema  # For schema validation
 
+from services.question_type_service import normalize_question_type
+
 # Try to import from ai_service for Gemini integration
 try:
     from services.ai_service import GeminiConfig
@@ -81,6 +83,18 @@ MCQ_SCHEMA = {
             "items": {"type": "string"}
         },
         "correct_answer": {"type": "string"}
+    }
+}
+
+# Identification Schema - Text + a short, specific expected answer (a term,
+# name, concept, or object). Same shape as Short Answer minus the rubric --
+# identification items are graded right/wrong, not partial-credit.
+IDENTIFICATION_SCHEMA = {
+    "type": "object",
+    "required": ["question_text", "answer_key"],
+    "properties": {
+        "question_text": {"type": "string"},
+        "answer_key": {"type": "string"}
     }
 }
 
@@ -362,21 +376,27 @@ def generate_batch_questions(
     bloom_level = batch_slots[0].get("bloom_level", "Remember")
     outcome = batch_slots[0].get("outcome_text", "")
     num_questions = len(batch_slots)
-    
+
+    # Prompt selection below branches on the canonical id, not the raw label --
+    # `question_type` (the raw label, e.g. "Multiple Choice (MCQ)") is still
+    # what gets stamped onto the returned question's type/question_type
+    # fields further down, preserving the existing external contract.
+    canonical_type = normalize_question_type(question_type)
+
     logger.info(f"Generating batch of {num_questions} {question_type} questions at {bloom_level} level")
     logger.debug(f"Learning Outcome: {outcome[:60]}...")
-    
+
     try:
         import google.genai as genai
-        
+
         # Create client
         client = genai.Client(api_key=api_key)
-        
+
         # =====================================================================
         # BUILD PROMPT FOR BATCH GENERATION
         # =====================================================================
-        
-        if question_type == "MCQ":
+
+        if canonical_type == "mcq":
             prompt = f"""Generate exactly {num_questions} MULTIPLE CHOICE questions for the following learning outcome:
 
 Learning Outcome: {outcome}
@@ -409,7 +429,7 @@ CRITICAL: Return output as a STRICT JSON array (no markdown, no code blocks, jus
 
 Return ONLY the JSON array, with NO other text."""
         
-        elif question_type == "Short Answer":
+        elif canonical_type == "short_answer":
             prompt = f"""Generate exactly {num_questions} SHORT ANSWER assessment questions for:
 
 Learning Outcome: {outcome}
@@ -438,7 +458,7 @@ CRITICAL: Return output as a STRICT JSON array:
 
 Return ONLY the JSON array, with NO other text."""
         
-        elif question_type == "Essay":
+        elif canonical_type == "essay":
             prompt = f"""Generate exactly {num_questions} ESSAY assessment questions for:
 
 Learning Outcome: {outcome}
@@ -467,7 +487,7 @@ CRITICAL: Return output as a STRICT JSON array:
 
 Return ONLY the JSON array, with NO other text."""
         
-        elif question_type == "Problem Solving":
+        elif canonical_type == "problem_solving":
             prompt = f"""Generate exactly {num_questions} PROBLEM SOLVING assessment questions for:
 
 Learning Outcome: {outcome}
@@ -496,7 +516,7 @@ CRITICAL: Return output as a STRICT JSON array:
 
 Return ONLY the JSON array, with NO other text."""
         
-        elif question_type == "Drawing":
+        elif canonical_type == "drawing_diagram":
             prompt = f"""Generate exactly {num_questions} DRAWING/VISUAL assessment questions for:
 
 Learning Outcome: {outcome}
@@ -525,9 +545,40 @@ CRITICAL: Return output as a STRICT JSON array:
 ]
 
 Return ONLY the JSON array, with NO other text."""
-        
+
+        elif canonical_type == "identification":
+            prompt = f"""Generate exactly {num_questions} IDENTIFICATION assessment questions for:
+
+Learning Outcome: {outcome}
+Bloom Level: {bloom_level}
+Question Type: Identification (a specific term, name, concept, or object)
+Points per question: 1 point
+
+Requirements:
+1. Generate EXACTLY {num_questions} distinct questions
+2. Each question asks the student to identify or name a specific term, concept, formula, part, or object
+3. The expected answer is short and precise (a single word, phrase, or name) -- not a sentence
+4. Include the exact expected answer for each question
+5. Cognitive complexity matches {bloom_level} level
+6. All questions align with the learning outcome
+
+CRITICAL: Return output as a STRICT JSON array:
+[
+  {{
+    "question_text": "...",
+    "answer_key": "..."
+  }},
+  {{
+    "question_text": "...",
+    "answer_key": "..."
+  }}
+  ...
+]
+
+Return ONLY the JSON array, with NO other text."""
+
         else:
-            logger.error(f"Unknown question type for batch: {question_type}")
+            logger.error(f"Unknown question type for batch: {question_type!r} (normalized: {canonical_type!r})")
             return []
         
         # =====================================================================
@@ -791,20 +842,25 @@ def generate_question_with_gemini(slot: Dict[str, Any], api_key: str) -> Optiona
         outcome = slot.get("outcome_text", "")
         points = slot.get("points", 1)
         outcome_id = slot.get("outcome_id", "?")
-        
+
+        # See generate_batch_questions() for why this normalizes: prompt
+        # selection branches on the canonical id, but `question_type` (the
+        # raw label) is still what gets stamped onto the returned question.
+        canonical_type = normalize_question_type(question_type)
+
         # Debug logging
         logger.debug(f"[DEBUG] Processing slot {outcome_id}:")
         logger.debug(f"  - Question Type: {question_type}")
         logger.debug(f"  - Bloom Level: {bloom_level}")
         logger.debug(f"  - Points: {points}")
         logger.debug(f"  - Outcome: {outcome[:60]}...")
-        
+
         logger.info(f"Generating {question_type} for outcome: {outcome[:50]}...")
-        
+
         # =====================================================================
         # MCQ Generation
         # =====================================================================
-        if question_type == "MCQ":
+        if canonical_type == "mcq":
             prompt = f"""Generate an assessment question based on the following:
 
 Learning Outcome: {outcome}
@@ -892,7 +948,7 @@ Make the question challenging but fair."""
         # =====================================================================
         # SHORT ANSWER Generation
         # =====================================================================
-        elif question_type == "Short Answer":
+        elif canonical_type == "short_answer":
             rubric_instruction = ""
             if points > 3:
                 rubric_instruction = f"""RUBRIC: Since this is worth {points} points, provide a rubric with scoring criteria:
@@ -998,7 +1054,7 @@ If rubric not provided, return null for rubric field."""
         # =====================================================================
         # ESSAY Generation
         # =====================================================================
-        elif question_type == "Essay":
+        elif canonical_type == "essay":
             prompt = f"""Generate an essay assessment question based on:
 
 Learning Outcome: {outcome}
@@ -1093,7 +1149,7 @@ Return ONLY valid JSON:
         # =====================================================================
         # PROBLEM SOLVING Generation
         # =====================================================================
-        elif question_type == "Problem Solving":
+        elif canonical_type == "problem_solving":
             prompt = f"""Generate a problem-solving assessment question based on:
 
 Learning Outcome: {outcome}
@@ -1188,7 +1244,7 @@ Return ONLY valid JSON:
         # =====================================================================
         # DRAWING Generation
         # =====================================================================
-        elif question_type == "Drawing":
+        elif canonical_type == "drawing_diagram":
             prompt = f"""Generate a drawing/visual assessment question based on:
 
 Learning Outcome: {outcome}
@@ -1270,7 +1326,7 @@ Return ONLY valid JSON:
                 
                 logger.info(f"✓ Drawing generated successfully")
                 return question
-            
+
             except Exception as api_error:
                 error_type, user_msg = interpret_api_error(api_error)
                 logger.error(f"API error during Drawing generation [{error_type}]: {user_msg}")
@@ -1279,9 +1335,91 @@ Return ONLY valid JSON:
                 if DEVELOPMENT_MODE:
                     logger.debug(f"Prompt: {prompt[:300]}")
                 raise
-        
+
+        # =====================================================================
+        # IDENTIFICATION Generation
+        # =====================================================================
+        elif canonical_type == "identification":
+            prompt = f"""Generate an identification assessment question based on:
+
+Learning Outcome: {outcome}
+Bloom Level: {bloom_level}
+Question Type: Identification (a specific term, name, concept, or object)
+Points: {points}
+
+Requirements:
+1. Question text should ask the student to identify or name a specific term, concept, formula, part, or object
+2. The expected answer is short and precise (a single word, phrase, or name) -- not a sentence
+3. Provide the exact expected answer
+4. Cognitive complexity should match {bloom_level} level
+
+Return ONLY a JSON object with this structure:
+{{
+  "question_text": "...",
+  "answer_key": "..."
+}}
+
+Make the question challenging but fair."""
+
+            logger.debug(f"Identification Prompt (length: {len(prompt)} chars):\n{prompt[:200]}...")
+
+            try:
+                logger.info(f"Calling Gemini API for Identification...")
+                logger.debug(f"[API CALL] Model: gemini-3.6-flash, Prompt length: {len(prompt)} chars")
+
+                response = client.models.generate_content(
+                    model="gemini-3.6-flash",
+                    contents=prompt
+                )
+
+                response_text = response.text if hasattr(response, 'text') else response.candidates[0].content.parts[0].text
+                logger.debug(f"API Response received: {str(response_text)[:200]}...")
+
+                json_data = extract_json_from_response(response_text)
+
+                if not json_data:
+                    logger.error("Failed to parse Identification JSON response")
+                    logger.debug(f"Raw response: {response_text[:500]}")
+                    return None
+
+                try:
+                    jsonschema.validate(instance=json_data, schema=IDENTIFICATION_SCHEMA)
+                except jsonschema.ValidationError as e:
+                    logger.error(f"Identification validation failed: {e}")
+                    logger.debug(f"JSON data: {json.dumps(json_data, indent=2)[:500]}")
+                    return None
+
+                question = {
+                    "question_number": 0,
+                    "slot_id": slot.get("slot_id"),
+                    "outcome_id": slot.get("outcome_id", 0),
+                    "outcome_text": outcome,
+                    # REQUIRED: Include both field name variants for compatibility
+                    "type": question_type,  # For frontend summary
+                    "question_type": question_type,  # For backward compatibility
+                    "bloom": bloom_level,  # For frontend summary
+                    "bloom_level": bloom_level,  # Standard field name
+                    "learning_outcome": outcome,  # For frontend display
+                    "points": points,
+                    "question_text": json_data.get("question_text", ""),
+                    "answer_key": json_data.get("answer_key", ""),
+                    "generated_at": datetime.now().isoformat()
+                }
+
+                logger.info(f"✓ Identification generated successfully")
+                return question
+
+            except Exception as api_error:
+                error_type, user_msg = interpret_api_error(api_error)
+                logger.error(f"API error during Identification generation [{error_type}]: {user_msg}")
+                logger.debug(f"Raw error: {type(api_error).__name__}: {str(api_error)}")
+                logger.debug(f"Prompt length: {len(prompt)} chars")
+                if DEVELOPMENT_MODE:
+                    logger.debug(f"Prompt: {prompt[:300]}")
+                raise
+
         else:
-            logger.error(f"Unknown question type: {question_type}")
+            logger.error(f"Unknown question type: {question_type!r} (normalized: {canonical_type!r})")
             return None
     
     except Exception as e:
@@ -1295,11 +1433,12 @@ Return ONLY valid JSON:
 def generate_tqs(
     assigned_slots: List[Dict[str, Any]],
     api_key: str = None,
-    shuffle: bool = True
+    shuffle: bool = True,
+    original_total_items: Optional[int] = None
 ) -> List[Dict[str, Any]]:
     """
     Generate complete Test Question Sheet from exam blueprint slots.
-    
+
     This is the main public function that orchestrates TQS generation:
     1. Validate API Key and Gemini configuration
     2. Validate all input slots
@@ -1308,16 +1447,27 @@ def generate_tqs(
     5. Optionally shuffle the questions
     6. Reassign question_number sequentially
     7. Verify and return final TQS
-    
+
     Args:
         assigned_slots: List of slots from soft-mapping (Phase 2 output)
             Each slot must have:
             - outcome_id, outcome_text, bloom_level, question_type, points
-        
+
         api_key: Google Gemini API key (if None, reads from GEMINI_API_KEY env var)
-        
+
         shuffle: Boolean, whether to shuffle questions (default True)
-    
+
+        original_total_items: The size of the FULL exam this call's slots
+            belong to, if `assigned_slots` is only a subset (e.g. a
+            generate-missing retry re-attempting just the questions that
+            failed last time). The missing-question abort threshold below
+            is judged against this number, not len(assigned_slots) -- so
+            retrying 1 of 20 originally-missing slots and having it fail
+            again is judged as "5% of the exam", not "100% of this call",
+            and doesn't spuriously trigger a hard abort. Defaults to
+            len(assigned_slots) when omitted, i.e. no behavior change for
+            a normal (non-retry) full-batch call.
+
     Returns:
         List of dictionaries, each representing a complete test question
         with all metadata and type-specific fields.
@@ -1435,6 +1585,10 @@ def generate_tqs(
     
     # Store expected count BEFORE generation - THIS IS CRITICAL FOR DEBUGGING
     expected_question_count = len(assigned_slots)
+    # Denominator for the missing-question abort threshold further down --
+    # the full exam size when this call is a partial retry, or just this
+    # call's own count otherwise (see original_total_items docstring above).
+    total_for_threshold = original_total_items if original_total_items is not None else expected_question_count
     logger.info(f"📊 EXPECTED QUESTIONS: {expected_question_count} (from {expected_question_count} slots)")
     logger.info(f"📊 EXPECTED TOTAL POINTS: {sum(s.get('points', 1) for s in assigned_slots)}")
     
@@ -1551,13 +1705,21 @@ def generate_tqs(
         if len(failed_slots) > 10:
             logger.error(f"  ... and {len(failed_slots) - 10} more missing questions")
         
-        # Only fail completely if no questions were generated
+        # Whether this is "too incomplete to proceed" is decided once, in
+        # one place, by the missing-percentage safety check in PHASE 4 below
+        # (judged against total_for_threshold, not just this call's own
+        # batch) -- not here. A separate unconditional "0 generated in this
+        # call = always abort" rule used to live here, but that made a
+        # small generate-missing retry batch (e.g. 1 of 20 originally
+        # missing) abort on ANY failure, regardless of how small a slice
+        # of the overall exam it represented.
         if len(generated_questions) == 0:
-            error_msg = f"Failed to generate any questions. First error: {failed_slots[0][2] if failed_slots else 'Unknown'}"
-            logger.error(error_msg)
-            raise RuntimeError(error_msg)
-        
-        logger.warning(f"\n⚠️  WARNING: Continuing with {len(generated_questions)}/{expected_question_count} questions (INCOMPLETE!)")
+            logger.error(
+                f"Generated 0/{len(assigned_slots)} questions in this call. "
+                f"First error: {failed_slots[0][2] if failed_slots else 'Unknown'}"
+            )
+        else:
+            logger.warning(f"\n⚠️  WARNING: Continuing with {len(generated_questions)}/{expected_question_count} questions (INCOMPLETE!)")
     
     # =========================================================================
     # PHASE 2: SHUFFLE (optional)
@@ -1627,28 +1789,37 @@ def generate_tqs(
     logger.info("Validating all questions have required metadata...")
     
     # ===== SAFETY CHECK: Count mismatch handling =====
+    # missing_pct is judged against total_for_threshold (the full exam size),
+    # NOT expected_question_count (this call's own batch size) -- see
+    # original_total_items above. For a normal full-batch call the two are
+    # equal anyway, so this changes nothing there.
     if len(generated_questions) != expected_question_count:
         missing = expected_question_count - len(generated_questions)
-        missing_pct = (missing / expected_question_count) * 100
-        
+        missing_pct = (missing / total_for_threshold) * 100
+        is_partial_retry = total_for_threshold != expected_question_count
+        scope_note = (
+            f" ({missing} of this call's {expected_question_count})" if is_partial_retry else ""
+        )
+
         # Determine severity based on percentage of missing questions
-        if missing_pct >= 10:  # 10% or more missing = critical
+        if missing_pct >= 10:  # 10% or more of the full exam missing = critical
             error_msg = (
                 f"\n🔥 CRITICAL: Question count mismatch!\n"
-                f"Expected: {expected_question_count} questions\n"
+                f"Expected: {expected_question_count} questions this call\n"
                 f"Got: {len(generated_questions)} questions\n"
-                f"Missing: {missing} questions ({missing_pct:.1f}%)\n\n"
+                f"Missing: {missing} questions ({missing_pct:.1f}% of the {total_for_threshold}-question exam)\n\n"
                 f"Too many questions were lost during generation.\n"
                 f"Try retrying the generation, or reducing the number of total items.\n"
             )
             logger.error(error_msg)
             raise RuntimeError(
-                f"❌ Generation incomplete: {missing} of {expected_question_count} questions missing ({missing_pct:.1f}%). "
-                f"This is too significant to proceed. Try again."
+                f"❌ Generation incomplete: {missing} of {total_for_threshold} questions missing{scope_note} "
+                f"({missing_pct:.1f}%). This is too significant to proceed. Try again."
             )
-        else:  # Less than 10% missing = warning, allow to continue
+        else:  # Less than 10% of the full exam missing = warning, allow to continue
             logger.warning(
-                f"\n⚠️  PARTIAL GENERATION: {missing} of {expected_question_count} questions missing ({missing_pct:.1f}%)\n"
+                f"\n⚠️  PARTIAL GENERATION: {missing} of {total_for_threshold} questions missing{scope_note} "
+                f"({missing_pct:.1f}%)\n"
                 f"Generated {len(generated_questions)} questions successfully.\n"
                 f"Continuing with partial TQS. You may want to regenerate the missing questions.\n"
             )
@@ -1826,11 +1997,12 @@ def display_tqs_preview(tqs: List[Dict[str, Any]], max_questions: int = 3) -> No
         print(f"  Bloom: {q.get('bloom', 'Unknown')}")
         print(f"  Text: {q.get('question_text', '')[:80]}...")
         
-        if q.get('type') == 'MCQ':
+        preview_canonical_type = normalize_question_type(q.get('type'))
+        if preview_canonical_type == 'mcq':
             print(f"  Choices: {len(q.get('choices', []))} options")
             print(f"  Answer: {q.get('correct_answer', '?')}")
-        
-        elif q.get('type') == 'Short Answer':
+
+        elif preview_canonical_type in ('short_answer', 'identification'):
             key_preview = q.get('answer_key', '')[:50]
             print(f"  Key: {key_preview}...")
         

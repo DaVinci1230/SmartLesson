@@ -19,9 +19,9 @@ def _compute_missing_slots(assigned_slots: list, questions: list) -> list:
     ]
 
 
-def _run_generation(slots: list, api_key: str, shuffle: bool) -> list:
+def _run_generation(slots: list, api_key: str, shuffle: bool, original_total_items: int = None) -> list:
     try:
-        return generate_tqs(slots, api_key=api_key, shuffle=shuffle)
+        return generate_tqs(slots, api_key=api_key, shuffle=shuffle, original_total_items=original_total_items)
     except EnvironmentError as e:
         raise HTTPException(status_code=500, detail=str(e))
     except ValueError as e:
@@ -40,7 +40,10 @@ def generate(
     if not tos or not tos.get("assigned_slots"):
         raise HTTPException(status_code=409, detail="No TOS has been generated yet")
 
-    questions = _run_generation(tos["assigned_slots"], api_key, body.shuffle)
+    questions = _run_generation(
+        tos["assigned_slots"], api_key, body.shuffle,
+        original_total_items=len(tos["assigned_slots"]),
+    )
 
     store["generated_tqs"] = questions
     stats = get_tqs_statistics(questions)
@@ -69,7 +72,13 @@ def generate_missing(
         missing_slot_dicts = [
             s for s in tos["assigned_slots"] if s["slot_id"] in {m.slot_id for m in missing}
         ]
-        new_questions = _run_generation(missing_slot_dicts, api_key, shuffle=False)
+        # original_total_items is the FULL exam size (not len(missing_slot_dicts))
+        # so the missing-percentage abort threshold judges this retry against the
+        # whole exam, not against however few slots happen to still be missing.
+        new_questions = _run_generation(
+            missing_slot_dicts, api_key, shuffle=False,
+            original_total_items=len(tos["assigned_slots"]),
+        )
         merged = existing + new_questions
         for i, q in enumerate(merged, start=1):
             q["question_number"] = i

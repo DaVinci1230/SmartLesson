@@ -24,6 +24,15 @@ test_*.csv
 *.pdf
 sample_syllabus.pdf
 
+# ...but the above patterns match by basename anywhere in the tree, which would
+# also swallow the archived copies of these same files under legacy/ -- those are
+# deliberately kept (not transient test output), so un-ignore them explicitly.
+# (A directory-only negation isn't enough here since the directories themselves
+# were never excluded -- only the files inside via basename patterns -- so the
+# negation has to reach the files directly.)
+!legacy/streamlit_tests/**
+!legacy/streamlit_sample_outputs/**
+
 # IDE
 .vscode/
 .idea/

@@ -38,7 +38,7 @@ class CourseDetails(BaseModel):
     academic_year: str = ""
     instructor: str = ""
     total_hours: float = Field(0, ge=0)
-    exam_term: str = "Midterm"
+    exam_term: Literal["Midterm", "Final"] = "Midterm"
 
 
 class SyllabusExtractionResponse(BaseModel):
@@ -47,8 +47,14 @@ class SyllabusExtractionResponse(BaseModel):
     semester: str
     academic_year: str
     instructor: str
+    total_hours: float = Field(0, ge=0)
     learning_outcomes: List[str]
-    exam_term: str
+    exam_term: Literal["Midterm", "Final"]
+
+
+class SyllabusOutcomesResponse(BaseModel):
+    learning_outcomes: List[str] = []
+    exam_term: Optional[Literal["Midterm", "Final"]] = None
 
 
 # ===================== Outcomes =====================

@@ -1,81 +1,81 @@
-# SmartLesson - AI-Powered Test Question Generator
+# SmartLesson
 
-An intelligent assessment generator that creates Table of Specifications (TOS) and Test Question Sets (TQS) using AI, aligned with Bloom's Taxonomy and learning outcomes.
+An AI-assisted syllabus-to-exam workflow: upload a course syllabus (or enter details manually), define learning outcomes, weight them against Bloom's Taxonomy, and generate a Table of Specifications (TOS) and a full Test Question Set (TQS) via Google Gemini — with DOCX/PDF/CSV export.
 
-## Features
+## Architecture
 
-- 📚 **Course & Syllabus Management** - Upload PDFs or input manually
-- 🎯 **Learning Outcomes** - Define and manage course outcomes
-- 📊 **Assessment Profile** - Configure exam parameters and question types
-- 📋 **Generate TOS** - Auto-generate Table of Specifications with weighted distribution
-- ❓ **Generate TQS** - AI-powered question generation (MCQ, Short Answer, Essay)
-- 📥 **Export** - Export to DOCX, PDF, CSV with answer keys
-- 🔀 **Shuffle & Versions** - Generate Version A & B with shuffled choices
+Decoupled backend + frontend:
 
-## Tech Stack
+- **Backend** — FastAPI (`api/`), with business logic in `services/`, configuration in `core/`, and data models in `models/`. JWT-based auth against a single configured admin account; per-session state is held in-process (see `api/store.py`) rather than a database.
+- **Frontend** — Next.js 14 (App Router) in `frontend/`, TypeScript + Tailwind, calling the backend over `NEXT_PUBLIC_API_BASE_URL`.
 
-- **Python 3.10+**
-- **Streamlit** - Web interface
-- **Google Gemini AI** - Question generation
-- **python-docx** - DOCX export
-- **reportlab** - PDF export
-- **pandas** - Data processing
+## Running locally
 
-## Deployment
+### Quick start
 
-### Option 1: Streamlit Community Cloud (Recommended)
+`start.bat` (Windows) / `start.sh` (Mac/Linux) launch both servers for you: they detect your virtualenv, check `.env` exists (stopping with a clear message if not, rather than starting a backend that immediately crashes), start the backend and frontend each in their own terminal window, and wait for the backend's `/health` check to actually pass before starting the frontend.
 
-1. Push your code to GitHub
-2. Go to [share.streamlit.io](https://share.streamlit.io)
-3. Connect your GitHub account
-4. Deploy from your repository
-5. Add `GEMINI_API_KEY` in Secrets section
-
-### Option 2: Local Installation
-
-```bash
-# Clone repository
-git clone <your-repo-url>
-cd SmartLesson
-
-# Create virtual environment
-python -m venv venv
-venv\Scripts\activate  # Windows
-source venv/bin/activate  # Mac/Linux
-
-# Install dependencies
-pip install -r requirements.txt
-
-# Set environment variable
-# Windows:
-set GEMINI_API_KEY=your-key-here
-# Mac/Linux:
-export GEMINI_API_KEY=your-key-here
-
-# Run application
-streamlit run app.py
+```powershell
+# Windows
+start.bat
 ```
 
-## Usage
+```bash
+# Mac/Linux
+./start.sh
+```
 
-1. **Course Details** - Enter course code, title, instructor
-2. **Learning Outcomes** - Add or upload learning outcomes
-3. **Assessment Profile** - Set exam parameters and question distribution
-4. **Generate TOS** - Review and edit the Table of Specifications
-5. **Generate TQS** - Let AI create questions based on TOS
-6. **Export** - Download in your preferred format
+Still requires the `.env` file and `frontend/.env.local` described below to exist first — the scripts check for `.env` but don't create it for you.
 
-## Getting a Gemini API Key
+### Manual setup
 
-1. Go to [Google AI Studio](https://makersuite.google.com/app/apikey)
-2. Click "Get API Key"
-3. Create a new API key
-4. Copy and save it securely
+Two processes, in two terminals.
 
-## License
+#### Backend (port 8000)
 
-Educational Project - MIT License
+```powershell
+venv\Scripts\activate
+uvicorn api.main:app --reload --port 8000
+```
 
-## Author
+Requires a `.env` file at the repo root with:
 
-Developed as an educational tool for automated assessment generation.
+```env
+GEMINI_API_KEY=...
+JWT_SECRET_KEY=...
+ADMIN_USERNAME=...
+ADMIN_PASSWORD_HASH=...      # bcrypt hash, not a plaintext password
+```
+
+Generate `ADMIN_PASSWORD_HASH` with:
+
+```powershell
+python -c "import bcrypt; print(bcrypt.hashpw(b'your-password', bcrypt.gensalt()).decode())"
+```
+
+Once running: API docs at `http://127.0.0.1:8000/docs`, health check at `/health`.
+
+#### Frontend (port 3000)
+
+```powershell
+cd frontend
+npm install
+npm run dev
+```
+
+Requires `frontend/.env.local` with `NEXT_PUBLIC_API_BASE_URL=http://127.0.0.1:8000` (see `frontend/.env.example`). Open `http://localhost:3000` — it redirects to `/login`.
+
+## Repository layout
+
+```
+api/            FastAPI app: routers, schemas, auth
+services/       Business logic (PDF/syllabus extraction, TOS/TQS generation, export)
+core/           Configuration
+models/         Data models
+frontend/       Next.js 14 app (wizard UI: Course/Syllabus → Outcomes → Bloom Weights → Question Types → TOS → Questions)
+legacy/         Retired Streamlit prototype and its archived development docs — see below
+```
+
+## Legacy
+
+The original implementation was a single-file Streamlit app (`legacy/app.py`); it's been superseded by the `api/` + `frontend/` split above and is kept only for reference. Its extensive development history — feature write-ups, bug-fix root causes, algorithm rationale — is archived under [`legacy/streamlit_docs/`](legacy/streamlit_docs/INDEX.md).

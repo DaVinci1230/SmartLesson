@@ -1,0 +1,78 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { LayoutDashboard, ClipboardList, BookOpen, Presentation, History } from "lucide-react";
+import { cn } from "@/lib/utils";
+
+interface NavItem {
+  label: string;
+  href: string;
+  icon: typeof LayoutDashboard;
+  /** Route prefix used to decide "active" — defaults to an exact match on `href`. */
+  matchPrefix?: string;
+  disabled?: boolean;
+}
+
+const NAV_ITEMS: NavItem[] = [
+  { label: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
+  {
+    label: "Assessment Generator",
+    href: "/wizard/course-syllabus",
+    icon: ClipboardList,
+    matchPrefix: "/wizard",
+  },
+  { label: "Lesson Planner", href: "/lesson-planner", icon: BookOpen, disabled: true },
+  { label: "Presentation Maker", href: "/presentation-maker", icon: Presentation, disabled: true },
+  { label: "History", href: "/history", icon: History, disabled: true },
+];
+
+/** Fixed-width left navigation for every authenticated route. */
+export function Sidebar() {
+  const pathname = usePathname();
+
+  return (
+    <aside className="sticky top-16 h-[calc(100vh-4rem)] w-60 shrink-0 border-r border-border bg-surface">
+      <nav aria-label="Main" className="flex h-full flex-col gap-1 p-4">
+        {NAV_ITEMS.map((item) => {
+          const isActive = pathname?.startsWith(item.matchPrefix ?? item.href) ?? false;
+          const Icon = item.icon;
+
+          if (item.disabled) {
+            return (
+              <span
+                key={item.href}
+                aria-disabled="true"
+                className="flex cursor-not-allowed items-center justify-between gap-2 rounded-lg px-3 py-2.5 text-sm font-medium text-muted-foreground opacity-60"
+              >
+                <span className="flex items-center gap-2.5">
+                  <Icon className="h-4 w-4" aria-hidden="true" />
+                  {item.label}
+                </span>
+                <span className="rounded-full border border-border bg-surface-hover px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+                  Coming Soon
+                </span>
+              </span>
+            );
+          }
+
+          return (
+            <Link
+              key={item.href}
+              href={item.href}
+              className={cn(
+                "flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors",
+                isActive
+                  ? "bg-primary text-primary-foreground"
+                  : "text-muted-foreground hover:bg-surface-hover hover:text-foreground"
+              )}
+            >
+              <Icon className="h-4 w-4" aria-hidden="true" />
+              {item.label}
+            </Link>
+          );
+        })}
+      </nav>
+    </aside>
+  );
+}

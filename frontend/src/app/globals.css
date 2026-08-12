@@ -1,0 +1,77 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/*
+ * Angelo — SmartLesson's visual identity.
+ * Dark, warm-neutral surfaces with a single amber/gold accent used
+ * sparingly for primary actions, focus states, and highlights.
+ *
+ * Values are HSL channel triples (no `hsl()` wrapper) so tailwind.config.ts
+ * can compose them with an alpha channel per-utility, e.g. bg-primary/10.
+ */
+:root {
+  --background: 30 8% 6%;
+  --foreground: 40 20% 96%;
+
+  --surface: 30 8% 9%;
+  --surface-hover: 30 8% 12%;
+  --elevated: 30 9% 13%;
+
+  --border: 30 8% 18%;
+  --border-strong: 30 8% 26%;
+
+  --muted: 30 8% 16%;
+  --muted-foreground: 30 8% 63%;
+
+  --primary: 38 92% 50%;
+  --primary-hover: 38 95% 56%;
+  --primary-foreground: 26 30% 11%;
+  --primary-muted: 38 60% 16%;
+
+  --success: 142 71% 45%;
+  --danger: 0 72% 51%;
+  --warning: 27 96% 53%;
+
+  --ring: 38 92% 50%;
+
+  --radius: 0.75rem;
+}
+
+* {
+  border-color: hsl(var(--border));
+}
+
+body {
+  background: hsl(var(--background));
+  color: hsl(var(--foreground));
+  font-feature-settings: "cv11", "ss01";
+}
+
+::selection {
+  background: hsl(var(--primary) / 0.35);
+  color: hsl(var(--foreground));
+}
+
+/* Dark, minimal scrollbar to match the surface it sits on. */
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: hsl(var(--border-strong));
+  border-radius: 999px;
+  border: 2px solid hsl(var(--background));
+}
+::-webkit-scrollbar-thumb:hover {
+  background: hsl(var(--muted-foreground));
+}
+
+@layer utilities {
+  .text-balance {
+    text-wrap: balance;
+  }
+}
