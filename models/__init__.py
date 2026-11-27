@@ -1,0 +1,10 @@
+from . import (  # noqa: F401 -- side effect: registers model classes on Base.metadata
+    assessment,
+    bloom_config,
+    lesson,
+    outcome,
+    question,
+    question_type_cfg,
+    tos,
+    user,
+)
