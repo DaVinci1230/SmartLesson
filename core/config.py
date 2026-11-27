@@ -30,6 +30,14 @@ if AI_PROVIDER not in ("mock", "gemini", "ollama"):
 GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.6-flash")
 GEMINI_TIMEOUT = float(os.getenv("GEMINI_TIMEOUT", "60"))
 
+# Ollama (local model) settings -- read regardless of AI_PROVIDER, same as the
+# Gemini settings above, so switching AI_PROVIDER=ollama at runtime needs no
+# other config change.
+OLLAMA_BASE_URL = os.getenv("OLLAMA_BASE_URL", "http://localhost:11434")
+OLLAMA_MODEL = os.getenv("OLLAMA_MODEL", "llama3.2:3b")
+OLLAMA_TIMEOUT = float(os.getenv("OLLAMA_TIMEOUT", "120"))
+OLLAMA_NUM_CTX = int(os.getenv("OLLAMA_NUM_CTX", "8192"))
+
 # Caps how many questions are requested per single AI call when grouping
 # same-type/bloom/outcome slots together (services/tqs_service.py). None
 # means "use the provider's own default": gemini/mock keep today's

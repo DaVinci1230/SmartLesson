@@ -3,6 +3,7 @@ from typing import Literal, Optional
 
 from PyPDF2 import PdfReader
 
+from core import config as _config
 from services.ai_provider import AIProviderError, generate_json
 from services.ai_schemas import SyllabusExtractionSchema
 from services.exceptions import PDFParsingError
@@ -10,6 +11,21 @@ from services.exceptions import PDFParsingError
 logger = logging.getLogger(__name__)
 
 MAX_PDF_PAGES = 15
+
+# Rough chars-per-token approximation (no tokenizer dependency) -- deliberately
+# conservative so the budget under-estimates available space rather than risk
+# overflowing num_ctx.
+_CHARS_PER_TOKEN_ESTIMATE = 3.5
+
+# Headings that mark the start of a syllabus's outcomes section, checked in
+# order (earliest match in the text wins if several appear).
+_OUTCOME_SECTION_KEYWORDS = (
+    "intended learning outcome",
+    "course learning outcome",
+    "learning outcome",
+    "course outcome",
+    "objectives",
+)
 
 
 def _extract_raw_text(pdf_file, max_pages: int = MAX_PDF_PAGES) -> str:
@@ -27,6 +43,54 @@ def _extract_raw_text(pdf_file, max_pages: int = MAX_PDF_PAGES) -> str:
         if page_text:
             text += page_text + "\n"
     return text
+
+
+def _text_budget_chars(num_ctx: int) -> int:
+    """How much raw syllabus text (in characters) fits alongside the prompt's
+    own instructional text and the model's response, within num_ctx."""
+    reserved_tokens = 600 + 2000  # prompt scaffolding + response budget
+    available_tokens = max(num_ctx - reserved_tokens, 500)
+    return int(available_tokens * _CHARS_PER_TOKEN_ESTIMATE)
+
+
+def _select_syllabus_text(raw_text: str) -> str:
+    """Gemini's context window is large enough that the full extracted text
+    always fits -- this only actually trims anything when AI_PROVIDER=ollama,
+    whose context window (OLLAMA_NUM_CTX) is far smaller. When trimming is
+    needed, keeps a head slice (course metadata is usually on page 1) plus a
+    window starting at the learning-outcomes heading, rather than blindly
+    truncating from the end and risking cutting off exactly the section the
+    extraction needs.
+    """
+    if _config.AI_PROVIDER != "ollama":
+        return raw_text
+
+    budget = _text_budget_chars(_config.OLLAMA_NUM_CTX)
+    if len(raw_text) <= budget:
+        return raw_text
+
+    logger.info(
+        f"Syllabus text ({len(raw_text)} chars) exceeds the ~{budget} char budget for "
+        f"OLLAMA_NUM_CTX={_config.OLLAMA_NUM_CTX}; trimming with outcome-section priority."
+    )
+
+    lower_text = raw_text.lower()
+    outcome_start = None
+    for kw in _OUTCOME_SECTION_KEYWORDS:
+        idx = lower_text.find(kw)
+        if idx != -1 and (outcome_start is None or idx < outcome_start):
+            outcome_start = idx
+
+    if outcome_start is None:
+        # No recognizable heading found -- fall back to keeping as much from
+        # the start as the budget allows (no worse than the old behavior).
+        return raw_text[:budget]
+
+    metadata_budget = min(2000, budget // 4)
+    head = raw_text[:metadata_budget]
+    remaining_budget = budget - len(head)
+    outcome_section = raw_text[outcome_start : outcome_start + remaining_budget]
+    return head + "\n...\n" + outcome_section
 
 
 def _build_prompt(raw_text: str, exam_term: str) -> str:
@@ -116,6 +180,7 @@ def extract_syllabus_details(
             "No extractable text found in the PDF (it may be a scanned/image-only document)."
         )
 
+    raw_text = _select_syllabus_text(raw_text)
     prompt = _build_prompt(raw_text, exam_term)
 
     try:

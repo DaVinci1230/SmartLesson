@@ -21,7 +21,7 @@ def test_retry_then_succeed(monkeypatch):
     class FlakyProvider(ai_provider.BaseProvider):
         name = "flaky"
 
-        def generate_raw(self, prompt, *, temperature, context):
+        def generate_raw(self, prompt, *, temperature, context, schema):
             calls["count"] += 1
             if calls["count"] == 1:
                 return "this is not JSON at all"
@@ -42,7 +42,7 @@ def test_invalid_output_after_retry_raises(monkeypatch):
     class AlwaysBadProvider(ai_provider.BaseProvider):
         name = "bad"
 
-        def generate_raw(self, prompt, *, temperature, context):
+        def generate_raw(self, prompt, *, temperature, context, schema):
             return "still not JSON"
 
     monkeypatch.setattr(ai_provider, "_get_active_provider", lambda api_key=None: AlwaysBadProvider())
@@ -60,7 +60,7 @@ def test_provider_unreachable_propagates_without_retry(monkeypatch):
     class UnreachableProvider(ai_provider.BaseProvider):
         name = "unreachable"
 
-        def generate_raw(self, prompt, *, temperature, context):
+        def generate_raw(self, prompt, *, temperature, context, schema):
             calls["count"] += 1
             raise ai_provider.AIProviderUnreachableError(
                 "Could not reach Ollama. Start Ollama and try again."

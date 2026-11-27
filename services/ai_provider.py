@@ -1,12 +1,12 @@
 """Single entry point for every AI call in the app: generate_json(). No file
-outside this module imports google.genai (or, in Part 2, talks HTTP to
-Ollama) -- that keeps provider selection, error interpretation, timeouts, and
-JSON extraction/validation in exactly one place.
+outside this module imports google.genai or talks HTTP to Ollama directly --
+that keeps provider selection, error interpretation, timeouts, and JSON
+extraction/validation in exactly one place.
 
 AI_PROVIDER selects the active provider:
   mock   -- deterministic fake responses, no network (dev + tests)
   gemini -- current google-genai implementation
-  ollama -- local model via Ollama's HTTP API (Part 2; not implemented here)
+  ollama -- local model via Ollama's HTTP API
 """
 import json
 import logging
@@ -15,6 +15,7 @@ import typing
 from concurrent.futures import ThreadPoolExecutor, TimeoutError as FutureTimeoutError
 from typing import Any, Optional
 
+import httpx
 from pydantic import TypeAdapter, ValidationError as PydanticValidationError
 
 # Looked up as module attributes (not `from core.config import AI_PROVIDER, ...`)
@@ -92,17 +93,22 @@ def interpret_error(error: Exception, provider: str) -> AIProviderError:
         return AIProviderError(f"Unexpected Gemini error: {error}")
 
     if provider == "ollama":
-        # Populated for real in Part 2 (OllamaProvider). Kept here now so the
-        # dispatch structure doesn't need to change when that lands.
+        # OllamaProvider.generate_raw() detects most of these directly (HTTP
+        # status + body), with the right model name interpolated -- this
+        # branch is the fallback for exceptions OllamaProvider doesn't
+        # pattern-match itself (e.g. an httpx.ConnectError's exact text).
         if "connect" in error_str or "connection refused" in error_str or "max retries exceeded" in error_str:
             return AIProviderUnreachableError("Could not reach Ollama. Start Ollama and try again.")
         if "404" in error_str or "not found" in error_str:
-            return AIModelNotFoundError("Model not downloaded. Run: ollama pull <model>")
+            return AIModelNotFoundError(f"Model not downloaded. Run: ollama pull {_config.OLLAMA_MODEL}")
         if "timeout" in error_str or "timed out" in error_str:
-            return AIProviderTimeoutError("Ollama took too long to respond. Try again, or try a shorter syllabus.")
+            return AIProviderTimeoutError(
+                "The AI took too long to respond. Try again, or try a shorter syllabus."
+            )
         if "out of memory" in error_str or "cuda" in error_str or "oom" in error_str:
             return AIOutOfMemoryError(
-                "Ollama ran out of GPU memory. Try a shorter syllabus or reduce OLLAMA_NUM_CTX."
+                f"Ollama ran out of memory running {_config.OLLAMA_MODEL}. "
+                "Try a smaller model, or reduce OLLAMA_NUM_CTX."
             )
         return AIProviderError(f"Unexpected Ollama error: {error}")
 
@@ -159,11 +165,20 @@ def _extract_json(text: str) -> Any:
 class BaseProvider:
     name = "base"
 
-    def generate_raw(self, prompt: str, *, temperature: float, context: dict) -> str:
+    def generate_raw(self, prompt: str, *, temperature: float, context: dict, schema: Any) -> str:
         raise NotImplementedError
 
     def is_reachable(self) -> bool:
         raise NotImplementedError
+
+
+def _json_schema_for(schema: Any) -> dict:
+    """Builds the JSON schema Ollama's `format` field expects. `schema` is
+    either a Pydantic model class (single object) or `List[Model]` (batch)."""
+    if typing.get_origin(schema) is list:
+        item_type = typing.get_args(schema)[0]
+        return {"type": "array", "items": item_type.model_json_schema()}
+    return schema.model_json_schema()
 
 
 class MockProvider(BaseProvider):
@@ -174,7 +189,7 @@ class MockProvider(BaseProvider):
 
     name = "mock"
 
-    def generate_raw(self, prompt: str, *, temperature: float, context: dict) -> str:
+    def generate_raw(self, prompt: str, *, temperature: float, context: dict, schema: Any = None) -> str:
         context = context or {}
         kind = context.get("kind")
 
@@ -248,7 +263,7 @@ class GeminiProvider(BaseProvider):
             self._client = genai.Client(api_key=self._api_key)
         return self._client
 
-    def generate_raw(self, prompt: str, *, temperature: float, context: dict) -> str:
+    def generate_raw(self, prompt: str, *, temperature: float, context: dict, schema: Any = None) -> str:
         client = self._get_client()
 
         def _call():
@@ -278,15 +293,118 @@ class GeminiProvider(BaseProvider):
         return True
 
 
+class OllamaProvider(BaseProvider):
+    """Local model via Ollama's HTTP API. Structured output: `format` is set
+    to the expected JSON schema (built from the Pydantic model/List[Model]
+    passed to generate_json()), which is the single biggest lever for getting
+    a small model to actually produce valid, on-shape JSON.
+    """
+
+    name = "ollama"
+
+    def __init__(self, base_url: str, model: str, timeout: float, num_ctx: int):
+        self._base_url = base_url.rstrip("/")
+        self._model = model
+        self._num_ctx = num_ctx
+        # connect=3s (decision 2): fail fast if Ollama isn't even listening,
+        # rather than hanging for the full read timeout on a dead port.
+        self._timeout = httpx.Timeout(connect=3.0, read=timeout, write=timeout, pool=timeout)
+
+    def generate_raw(self, prompt: str, *, temperature: float, context: dict, schema: Any) -> str:
+        payload = {
+            "model": self._model,
+            "messages": [{"role": "user", "content": prompt}],
+            "stream": False,
+            "format": _json_schema_for(schema),
+            "options": {"temperature": temperature, "num_ctx": self._num_ctx},
+        }
+
+        try:
+            resp = httpx.post(f"{self._base_url}/api/chat", json=payload, timeout=self._timeout)
+        except httpx.ConnectError as e:
+            raise AIProviderUnreachableError("Could not reach Ollama. Start Ollama and try again.") from e
+        except httpx.TimeoutException as e:
+            raise AIProviderTimeoutError(
+                "The AI took too long to respond. Try again, or try a shorter syllabus."
+            ) from e
+        except Exception as e:
+            raise interpret_error(e, "ollama") from e
+
+        if resp.status_code == 404:
+            raise AIModelNotFoundError(f"Model not downloaded. Run: ollama pull {self._model}")
+
+        if resp.status_code >= 400:
+            body_lower = resp.text.lower()
+            # Best-effort detection -- Ollama's own OOM error text isn't
+            # formally documented; this is a reasonable guess worth
+            # confirming against the real error during manual testing.
+            if "out of memory" in body_lower or "cuda" in body_lower or "oom" in body_lower:
+                raise AIOutOfMemoryError(
+                    f"Ollama ran out of memory running {self._model}. "
+                    "Try a smaller model, or reduce OLLAMA_NUM_CTX."
+                )
+            raise AIProviderError(f"Ollama returned HTTP {resp.status_code}: {resp.text[:300]}")
+
+        try:
+            data = resp.json()
+            content = data.get("message", {}).get("content", "")
+        except Exception as e:
+            raise AIInvalidResponseError(f"Ollama response was not valid JSON envelope: {e}") from e
+
+        if not content or not content.strip():
+            raise AIInvalidResponseError("Ollama returned an empty response.")
+        return content
+
+    def is_reachable(self) -> bool:
+        try:
+            resp = httpx.get(f"{self._base_url}/api/tags", timeout=3.0)
+            resp.raise_for_status()
+            return True
+        except Exception:
+            return False
+
+
+def _ollama_health() -> str:
+    """Live GET /api/tags -- reachability AND whether OLLAMA_MODEL is actually
+    pulled, encoded into one status string for HealthResponse.ai_provider_status.
+    """
+    try:
+        resp = httpx.get(f"{_config.OLLAMA_BASE_URL.rstrip('/')}/api/tags", timeout=3.0)
+        resp.raise_for_status()
+    except Exception:
+        return "unreachable"
+
+    try:
+        installed = [m.get("name", "") for m in resp.json().get("models", [])]
+    except Exception:
+        return "reachable_model_unknown"
+
+    target = _config.OLLAMA_MODEL
+    # Ollama's /api/tags often reports "name:tag" (e.g. "llama3.2:3b") -- match
+    # exactly or by the base name before ":" so a configured "llama3.2:3b"
+    # still matches an installed "llama3.2:3b" (and vice versa).
+    target_base = target.split(":")[0]
+    if any(name == target or name.split(":")[0] == target_base for name in installed):
+        return "reachable_model_installed"
+    return "reachable_model_missing"
+
+
 def get_provider_status() -> "tuple[str, str]":
-    """(provider_name, status) for /health. Never raises."""
+    """(provider_name, status) for /health. Never raises.
+
+    ai_provider_status possible values:
+      mock                       -- AI_PROVIDER=mock
+      configured / not_configured -- AI_PROVIDER=gemini
+      unreachable / reachable_model_installed / reachable_model_missing /
+      reachable_model_unknown    -- AI_PROVIDER=ollama
+    """
     provider = _config.AI_PROVIDER
     if provider == "mock":
         return "mock", "mock"
     if provider == "gemini":
         return "gemini", "configured" if _config.GEMINI_API_KEY else "not_configured"
     if provider == "ollama":
-        return "ollama", "not_implemented"  # Part 2 replaces this with a real check
+        return "ollama", _ollama_health()
     return provider, "unknown"
 
 
@@ -300,7 +418,12 @@ def _get_active_provider(api_key: Optional[str] = None) -> BaseProvider:
             raise AIAuthError("GEMINI_API_KEY is not configured.")
         return GeminiProvider(api_key=key, model=_config.GEMINI_MODEL, timeout=_config.GEMINI_TIMEOUT)
     if provider == "ollama":
-        raise AIProviderError("AI_PROVIDER=ollama is not implemented yet.")
+        return OllamaProvider(
+            base_url=_config.OLLAMA_BASE_URL,
+            model=_config.OLLAMA_MODEL,
+            timeout=_config.OLLAMA_TIMEOUT,
+            num_ctx=_config.OLLAMA_NUM_CTX,
+        )
     raise AIProviderError(f"Unknown AI_PROVIDER: {provider!r}")
 
 
@@ -335,7 +458,7 @@ def generate_json(
 
     last_error: Optional[Exception] = None
     for attempt in range(2):
-        raw_text = provider.generate_raw(prompt, temperature=temperature, context=ctx)
+        raw_text = provider.generate_raw(prompt, temperature=temperature, context=ctx, schema=schema)
         try:
             parsed = _extract_json(raw_text)
             return adapter.validate_python(parsed)
