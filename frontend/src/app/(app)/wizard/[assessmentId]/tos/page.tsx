@@ -9,6 +9,7 @@ import { ErrorBanner } from "@/components/ui/error-banner";
 import { getQuestionTypes } from "@/lib/api/question-types";
 import { generateTos, getTos, exportTos } from "@/lib/api/tos";
 import { ApiError } from "@/lib/api-client";
+import { downloadBlob } from "@/lib/utils";
 import type { TOSResponse, TOSSlot } from "@/types/tos";
 
 // Matches services/tos_service.py's BLOOM_LEVELS — the exact Title-Case
@@ -30,17 +31,6 @@ function groupSlotsByBloom(tos: TOSResponse) {
       const slots = groups.get(level)!;
       return { level, slots, points: slots.reduce((sum, s) => sum + s.points, 0) };
     });
-}
-
-function downloadBlob(blob: Blob, filename: string) {
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  URL.revokeObjectURL(url);
 }
 
 export default function TosStepPage() {

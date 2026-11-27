@@ -1,6 +1,8 @@
-import { apiFetch } from "@/lib/api-client";
+import { apiFetch, apiFetchBlob } from "@/lib/api-client";
 import { assessmentPath } from "@/lib/api/assessment-path";
 import type { QuestionResponse, TQSGenerateResponse } from "@/types/question";
+
+export type TqsExportFormat = "docx" | "pdf" | "csv";
 
 /** Already-generated questions for this assessment, if any. Never 404s — [] if none yet. */
 export function listQuestions(assessmentId: string | number) {
@@ -27,4 +29,11 @@ export function regenerateQuestion(assessmentId: string | number, questionNumber
     assessmentPath(assessmentId, `/questions/${questionNumber}/regenerate`),
     { method: "POST" }
   );
+}
+
+/** Each exported file is a single combined document (questions + an appended
+ * "ANSWER KEY" section) -- the backend has no separate test-paper-only or
+ * answer-key-only mode for any format. */
+export function exportTqs(assessmentId: string | number, format: TqsExportFormat) {
+  return apiFetchBlob(assessmentPath(assessmentId, `/tqs/export?format=${format}`));
 }

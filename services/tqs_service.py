@@ -1129,9 +1129,15 @@ def generate_tqs(
                 f"Try retrying the generation, or reducing the number of total items.\n"
             )
             logger.error(error_msg)
+            # failed_slots carries the actual underlying error per failed slot (e.g. an
+            # AIProviderError's message like "Could not reach Ollama. Start Ollama and
+            # try again.") -- without this, the user only ever sees a count/percentage,
+            # never WHY it failed.
+            underlying = failed_slots[0][2] if failed_slots else None
+            cause_note = f" Underlying error: {underlying}" if underlying else ""
             raise RuntimeError(
                 f"❌ Generation incomplete: {missing} of {total_for_threshold} questions missing{scope_note} "
-                f"({missing_pct:.1f}%). This is too significant to proceed. Try again."
+                f"({missing_pct:.1f}%). This is too significant to proceed. Try again.{cause_note}"
             )
         else:  # Less than 10% of the full exam missing = warning, allow to continue
             logger.warning(

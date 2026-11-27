@@ -3,15 +3,24 @@
 import { useEffect, useMemo, useState } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
-import { CheckCircle2, AlertTriangle, RefreshCw, Sparkles, HelpCircle } from "lucide-react";
+import { CheckCircle2, AlertTriangle, Download, RefreshCw, Sparkles, HelpCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ErrorBanner } from "@/components/ui/error-banner";
 import { getTos } from "@/lib/api/tos";
-import { listQuestions, generateTqs, generateMissingTqs, regenerateQuestion } from "@/lib/api/questions";
+import {
+  listQuestions,
+  generateTqs,
+  generateMissingTqs,
+  regenerateQuestion,
+  exportTqs,
+  type TqsExportFormat,
+} from "@/lib/api/questions";
 import { ApiError } from "@/lib/api-client";
-import { cn } from "@/lib/utils";
+import { cn, downloadBlob } from "@/lib/utils";
 import type { TOSResponse } from "@/types/tos";
 import type { MissingSlot, QuestionResponse } from "@/types/question";
+
+const EXPORT_FORMATS: TqsExportFormat[] = ["docx", "pdf", "csv"];
 
 // Matches the Question Types step's fixed catalog — used only to order
 // groups sensibly; any type not in this list still renders, just last.
@@ -60,6 +69,8 @@ export default function QuestionsStepPage() {
   const [regeneratingIds, setRegeneratingIds] = useState<Set<number>>(new Set());
   const [rowErrors, setRowErrors] = useState<Record<number, string>>({});
   const [error, setError] = useState<PageError | null>(null);
+  const [exportingFormat, setExportingFormat] = useState<TqsExportFormat | null>(null);
+  const [exportError, setExportError] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -150,6 +161,19 @@ export default function QuestionsStepPage() {
     }
   }
 
+  async function handleExport(format: TqsExportFormat) {
+    setExportError(null);
+    setExportingFormat(format);
+    try {
+      const { blob, filename } = await exportTqs(assessmentId, format);
+      downloadBlob(blob, filename || `TQS.${format}`);
+    } catch (err) {
+      setExportError(err instanceof ApiError ? err.message : "Export failed. Please try again.");
+    } finally {
+      setExportingFormat(null);
+    }
+  }
+
   async function handleRegenerate(questionNumber: number) {
     setRegeneratingIds((prev) => new Set(prev).add(questionNumber));
     setRowErrors((prev) => {
@@ -181,8 +205,8 @@ export default function QuestionsStepPage() {
         </h1>
         <p className="max-w-xl text-sm text-muted-foreground">
           Generates the actual exam questions from your TOS blueprint using AI — one question per
-          slot. This calls Gemini and may take a moment; each question can be regenerated
-          individually afterward.
+          slot. This uses the configured AI model and may take a few minutes; each question can
+          be regenerated individually afterward.
         </p>
       </div>
 
@@ -232,6 +256,29 @@ export default function QuestionsStepPage() {
 
           {!generating && questions.length > 0 && (
             <>
+              <div className="flex flex-wrap items-center gap-3 rounded-lg border border-border bg-surface p-4">
+                <span className="text-sm font-medium text-foreground">Export</span>
+                {EXPORT_FORMATS.map((format) => (
+                  <Button
+                    key={format}
+                    type="button"
+                    variant="secondary"
+                    className="h-9 px-3 text-xs"
+                    onClick={() => void handleExport(format)}
+                    loading={exportingFormat === format}
+                    disabled={exportingFormat !== null}
+                  >
+                    <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                    {format.toUpperCase()}
+                  </Button>
+                ))}
+                <span className="text-xs text-muted-foreground">
+                  Each file includes the questions and an answer key.
+                </span>
+              </div>
+
+              {exportError && <ErrorBanner message={exportError} />}
+
               {isComplete ? (
                 <div className="rounded-lg border border-border bg-surface p-4">
                   <div className="flex items-center gap-2">
