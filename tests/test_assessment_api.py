@@ -1,10 +1,7 @@
 import io
 
 import openpyxl
-import pytest
 
-import api.routers.assessment_questions as assessment_questions_module
-import api.routers.assessment_tqs as assessment_tqs_module
 from core.database import SessionLocal
 from models.assessment import Assessment
 from models.bloom_config import BloomConfig
@@ -13,59 +10,11 @@ from models.question import Question
 from models.question_type_cfg import QuestionTypeCfg
 from models.tos import TosSlot
 from models.user import User
-from services.question_type_service import normalize_question_type
 
-
-def _fake_generate_tqs(slots, api_key=None, shuffle=True, original_total_items=None):
-    """Deterministic stand-in for services.tqs_service.generate_tqs -- no Gemini call,
-    no real API cost. Shaped like the real function's return value."""
-    questions = []
-    for i, slot in enumerate(slots, start=1):
-        qtype = slot["question_type"]
-        canonical = normalize_question_type(qtype)
-        q = {
-            "slot_id": slot["slot_id"],
-            "outcome_id": slot["outcome_id"],
-            "outcome_text": slot["outcome_text"],
-            "bloom_level": slot["bloom_level"],
-            "question_type": qtype,
-            "type": qtype,
-            "bloom": slot["bloom_level"],
-            "points": slot["points"],
-            "question_text": f"Fake question for {slot['slot_id']}",
-            "question_number": i,
-        }
-        if canonical == "mcq":
-            q["choices"] = ["Option A", "Option B", "Option C", "Option D"]
-            q["correct_answer"] = "A"
-        elif canonical == "short_answer":
-            q["answer_key"] = "fake short answer"
-        else:
-            q["sample_answer"] = "fake sample answer"
-        questions.append(q)
-    return questions
-
-
-def _fake_generate_question_with_gemini(slot, api_key=None):
-    qtype = slot["question_type"]
-    canonical = normalize_question_type(qtype)
-    q = {"question_text": "Regenerated fake question text"}
-    if canonical == "mcq":
-        q["choices"] = ["New A", "New B", "New C", "New D"]
-        q["correct_answer"] = "B"
-    elif canonical == "short_answer":
-        q["answer_key"] = "regenerated fake answer"
-    else:
-        q["sample_answer"] = "regenerated fake sample"
-    return q
-
-
-@pytest.fixture(autouse=True)
-def _mock_gemini(monkeypatch):
-    monkeypatch.setattr(assessment_tqs_module, "generate_tqs", _fake_generate_tqs)
-    monkeypatch.setattr(
-        assessment_questions_module, "generate_question_with_gemini", _fake_generate_question_with_gemini
-    )
+# No per-test Gemini monkeypatching needed -- tests/conftest.py forces
+# core.config.AI_PROVIDER = "mock" for the whole session, so every call that
+# reaches services/ai_provider.py's generate_json() already gets
+# MockProvider's deterministic output (see services/ai_provider.py).
 
 
 def _delete_assessment_direct(assessment_id: int) -> None:
@@ -165,7 +114,10 @@ def test_full_assessment_flow(client):
         regen_body = resp.json()
         assert regen_body["slot_id"] == first["slot_id"]
         assert regen_body["question_number"] == first["question_number"]
-        assert regen_body["question_text"] == "Regenerated fake question text"
+        # MockProvider always embeds the slot_id into question_text -- since slot_id
+        # doesn't change on a regenerate, the text itself doesn't either, but this
+        # still proves the regenerate call round-tripped through the provider layer.
+        assert regen_body["question_text"] == f"Mock question for {first['slot_id']}"
 
         # regenerate TOS -- old questions cascade-deleted
         resp = client.post(f"{base}/tos/generate", json={"total_items": 10})

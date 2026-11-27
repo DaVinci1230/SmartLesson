@@ -225,7 +225,7 @@ export default function QuestionsStepPage() {
             <div className="flex items-center gap-3 rounded-lg border border-border bg-surface p-4">
               <Sparkles className="h-5 w-5 shrink-0 animate-pulse text-primary" aria-hidden="true" />
               <p className="text-sm text-foreground">
-                Generating questions with AI — this may take a moment for larger sets.
+                Generating questions… this may take a few minutes. Please don&apos;t close this tab.
               </p>
             </div>
           )}

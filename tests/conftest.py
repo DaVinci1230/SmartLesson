@@ -6,8 +6,16 @@ from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
+import core.config as config_module
 import core.database as database_module  # importing this triggers core.config's load_dotenv()
 from core.config import ADMIN_USERNAME, DATABASE_URL, SQL_ECHO
+
+# Force the mock AI provider for the whole test session, regardless of
+# whatever AI_PROVIDER is set to in .env (e.g. "ollama" for everyday local
+# dev) -- tests must never hit a real network/model. Safe at any point
+# before the first AI call because services/ai_provider.py reads
+# core.config.AI_PROVIDER as a module attribute, not via a frozen import.
+config_module.AI_PROVIDER = "mock"
 
 TEST_DATABASE_URL = os.getenv("TEST_DATABASE_URL")
 if not TEST_DATABASE_URL:

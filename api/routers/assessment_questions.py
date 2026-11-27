@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
-from services.tqs_service import generate_question_with_gemini
+from services.tqs_service import generate_question
 from api.db_mappers import question_row_to_response
 from api.deps import get_assessment, get_db, get_gemini_key
 from api.repositories import questions as questions_repo
@@ -141,7 +141,7 @@ def regenerate_question(
     }
 
     try:
-        new_question = generate_question_with_gemini(slot_dict, api_key)
+        new_question = generate_question(slot_dict, api_key)
     except Exception as e:
         raise HTTPException(status_code=502, detail=f"Regeneration failed: {e}")
 

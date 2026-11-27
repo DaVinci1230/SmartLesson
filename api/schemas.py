@@ -268,3 +268,5 @@ class HealthResponse(BaseModel):
     status: str
     service: str
     version: str
+    ai_provider: str
+    ai_provider_status: str

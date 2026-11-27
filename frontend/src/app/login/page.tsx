@@ -81,7 +81,9 @@ export default function LoginPage() {
             </div>
           )}
 
-          <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+          {/* method="post": if JS fails to load/run, the browser's own form
+              submission still won't put credentials in the URL query string. */}
+          <form onSubmit={handleSubmit} method="post" className="space-y-4" noValidate>
             <div className="space-y-1.5">
               <label htmlFor="username" className="text-sm font-medium text-foreground">
                 Username

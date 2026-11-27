@@ -5,6 +5,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from core.config import FRONTEND_ORIGIN
 from core.database import init_db
+from services.ai_provider import get_provider_status
 from api.routers import auth
 from api.routers import (
     assessment_bloom,
@@ -69,7 +70,14 @@ app.include_router(assessment_export.router)
 
 @app.get("/health", response_model=HealthResponse)
 def health():
-    return HealthResponse(status="ok", service="SmartLesson API", version="1.0.0")
+    provider_name, provider_status = get_provider_status()
+    return HealthResponse(
+        status="ok",
+        service="SmartLesson API",
+        version="1.0.0",
+        ai_provider=provider_name,
+        ai_provider_status=provider_status,
+    )
 
 
 if __name__ == "__main__":

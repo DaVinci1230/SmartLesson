@@ -1,17 +1,13 @@
 import logging
-from typing import Literal
+from typing import Literal, Optional
 
 from PyPDF2 import PdfReader
 
-from services.ai_service import GeminiConfig, extract_json_from_response
+from services.ai_provider import AIProviderError, generate_json
+from services.ai_schemas import SyllabusExtractionSchema
 from services.exceptions import PDFParsingError
 
 logger = logging.getLogger(__name__)
-
-# Matches the model used elsewhere in the app (see services/tqs_service.py's question
-# generation calls) so syllabus extraction stays on the same Gemini model as the rest
-# of the pipeline.
-GEMINI_MODEL = "gemini-3.6-flash"
 
 MAX_PDF_PAGES = 15
 
@@ -19,8 +15,9 @@ MAX_PDF_PAGES = 15
 def _extract_raw_text(pdf_file, max_pages: int = MAX_PDF_PAGES) -> str:
     """Read up to `max_pages` pages of a PDF and return concatenated extracted text.
 
-    PyPDF2 stays the raw-text-extraction layer; all structuring now happens via Gemini
-    (see extract_syllabus_details) instead of regex/heuristics against this text.
+    PyPDF2 stays the raw-text-extraction layer; all structuring happens via the
+    active AI provider (see extract_syllabus_details) instead of regex/heuristics
+    against this text.
     """
     pdf_reader = PdfReader(pdf_file)
     pages_to_read = min(max_pages, len(pdf_reader.pages))
@@ -84,86 +81,31 @@ OUTPUT FORMAT (STRICT JSON):
 }}"""
 
 
-def _call_gemini(prompt: str, api_key: str) -> str:
-    """Isolated so tests can monkeypatch this one seam to simulate Gemini failures/
-    malformed output without touching the extraction/validation logic around it."""
-    try:
-        config = GeminiConfig(api_key)
-        response = config.get_client().models.generate_content(model=GEMINI_MODEL, contents=prompt)
-    except Exception as e:
-        raise PDFParsingError(f"Gemini request failed while extracting syllabus details: {e}") from e
-
-    response_text = response.text if hasattr(response, "text") else str(response)
-    if not response_text or not response_text.strip():
-        raise PDFParsingError("Gemini returned an empty response while extracting syllabus details.")
-    return response_text
-
-
-def _validate_extracted(data: dict) -> dict:
-    """Defensive validation/coercion of Gemini's parsed JSON. Never trusts the model to
-    have followed the requested schema exactly -- fills gaps and coerces types so callers
-    always get a well-formed dict, or an explicit PDFParsingError."""
-    if not isinstance(data, dict):
-        raise PDFParsingError("Gemini did not return a JSON object for the syllabus extraction.")
-
-    result = {
-        "course_code": "",
-        "course_title": "",
-        "semester": "",
-        "academic_year": "",
-        "instructor": "",
-        "total_hours": 0.0,
-        "learning_outcomes": [],
-    }
-
-    for field in ("course_code", "course_title", "semester", "academic_year", "instructor"):
-        value = data.get(field, "")
-        result[field] = str(value).strip() if value is not None else ""
-
-    total_hours = data.get("total_hours", 0)
-    try:
-        result["total_hours"] = float(total_hours) if total_hours not in (None, "") else 0.0
-    except (TypeError, ValueError):
-        logger.warning(f"Gemini returned a non-numeric total_hours ({total_hours!r}); defaulting to 0.")
-        result["total_hours"] = 0.0
-
-    outcomes = data.get("learning_outcomes", [])
-    if isinstance(outcomes, list):
-        result["learning_outcomes"] = [str(o).strip() for o in outcomes if str(o).strip()]
-    else:
-        logger.warning("Gemini returned learning_outcomes in an unexpected shape; treating as empty.")
-        result["learning_outcomes"] = []
-
-    return result
-
-
 def extract_syllabus_details(
     pdf_file,
     exam_term: Literal["Midterm", "Final"] = "Midterm",
-    api_key: str = None,
+    api_key: Optional[str] = None,
 ) -> dict:
     """
     Extract structured course details + learning outcomes from a PDF syllabus.
 
-    PyPDF2 does raw text extraction (bounded to the first MAX_PDF_PAGES pages); Gemini
-    structures that text into the fields below -- no regex/heuristic parsing.
+    PyPDF2 does raw text extraction (bounded to the first MAX_PDF_PAGES pages); the
+    active AI provider (see services/ai_provider.py) structures that text into the
+    fields below -- no regex/heuristic parsing.
 
     Parameters:
     - pdf_file: PDF file object
     - exam_term: "Midterm" or "Final" -- scopes which learning outcomes come back, if the
       syllabus text distinguishes them
-    - api_key: Gemini API key (required)
+    - api_key: provider API key, only meaningful when AI_PROVIDER=gemini
 
     Returns a dict with: course_code, course_title, semester, academic_year, instructor,
     total_hours (float), learning_outcomes (list of str).
 
-    Raises PDFParsingError if the PDF can't be read, has no extractable text, the Gemini
-    call fails, or Gemini's response can't be parsed into valid JSON -- never silently
-    returns an empty result.
+    Raises PDFParsingError if the PDF can't be read, has no extractable text, or the AI
+    provider fails/returns output that never becomes valid JSON (even after one retry) --
+    never silently returns an empty result.
     """
-    if not api_key:
-        raise PDFParsingError("Gemini API key is not configured; cannot extract syllabus details.")
-
     try:
         raw_text = _extract_raw_text(pdf_file)
     except Exception as e:
@@ -175,15 +117,16 @@ def extract_syllabus_details(
         )
 
     prompt = _build_prompt(raw_text, exam_term)
-    response_text = _call_gemini(prompt, api_key)
 
     try:
-        parsed = extract_json_from_response(response_text)
-    except ValueError:
-        logger.error(f"Gemini syllabus extraction returned non-JSON output: {response_text[:300]!r}")
-        raise PDFParsingError(
-            "Gemini did not return valid structured data for this syllabus. "
-            "Please try again or enter the course details manually."
+        result = generate_json(
+            prompt,
+            SyllabusExtractionSchema,
+            context={"kind": "syllabus_extraction"},
+            api_key=api_key,
         )
+    except AIProviderError as e:
+        logger.error(f"Syllabus extraction failed: {e}")
+        raise PDFParsingError(str(e)) from e
 
-    return _validate_extracted(parsed)
+    return result.model_dump()

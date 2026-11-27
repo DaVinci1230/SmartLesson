@@ -21,10 +21,33 @@ if not DATABASE_URL:
 OPENAI_API_KEY = os.getenv("OPENAI_API_KEY")
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
 
-# Validate required API keys
-if not GEMINI_API_KEY:
+# AI provider selection -- mock (dev/tests, no network), gemini, or ollama
+# (local model; see services/ai_provider.py).
+AI_PROVIDER = os.getenv("AI_PROVIDER", "gemini").strip().lower()
+if AI_PROVIDER not in ("mock", "gemini", "ollama"):
+    raise ValueError(f"AI_PROVIDER must be one of mock, gemini, ollama (got {AI_PROVIDER!r})")
+
+GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.6-flash")
+GEMINI_TIMEOUT = float(os.getenv("GEMINI_TIMEOUT", "60"))
+
+# Caps how many questions are requested per single AI call when grouping
+# same-type/bloom/outcome slots together (services/tqs_service.py). None
+# means "use the provider's own default": gemini/mock keep today's
+# max_batch_size=8 (split_large_batches); ollama defaults to 1 -- one
+# question per call, since a 3B local model handles a 1-question prompt far
+# more reliably than an N-question batch prompt.
+_ai_batch_size_raw = os.getenv("AI_BATCH_SIZE")
+if _ai_batch_size_raw is not None:
+    AI_BATCH_SIZE = int(_ai_batch_size_raw)
+elif AI_PROVIDER == "ollama":
+    AI_BATCH_SIZE = 1
+else:
+    AI_BATCH_SIZE = None
+
+# GEMINI_API_KEY is only required when it's actually the active provider.
+if AI_PROVIDER == "gemini" and not GEMINI_API_KEY:
     raise ValueError(
-        "GEMINI_API_KEY environment variable is not set. "
+        "GEMINI_API_KEY environment variable is not set. Required when AI_PROVIDER=gemini. "
         "Please add it to your .env file or set it as an environment variable."
     )
 
