@@ -1,12 +1,13 @@
 import { apiFetch } from "@/lib/api-client";
+import { assessmentPath } from "@/lib/api/assessment-path";
 import type { OutcomeCreateRequest, OutcomeResponse } from "@/types/outcome";
 
-export function listOutcomes() {
-  return apiFetch<OutcomeResponse[]>("/api/outcomes");
+export function listOutcomes(assessmentId: string | number) {
+  return apiFetch<OutcomeResponse[]>(assessmentPath(assessmentId, "/outcomes"));
 }
 
-export function bulkSetOutcomes(outcomes: OutcomeCreateRequest[]) {
-  return apiFetch<OutcomeResponse[]>("/api/outcomes/bulk", {
+export function bulkSetOutcomes(assessmentId: string | number, outcomes: OutcomeCreateRequest[]) {
+  return apiFetch<OutcomeResponse[]>(assessmentPath(assessmentId, "/outcomes/bulk"), {
     method: "POST",
     body: { outcomes },
   });

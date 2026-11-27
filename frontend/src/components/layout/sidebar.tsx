@@ -17,8 +17,11 @@ interface NavItem {
 const NAV_ITEMS: NavItem[] = [
   { label: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
   {
+    // The wizard is per-assessment now (/wizard/[assessmentId]/...) -- there's no
+    // single "start here" wizard route anymore, so this points at the dashboard's
+    // assessment list/"New assessment" button instead of a specific step.
     label: "Assessment Generator",
-    href: "/wizard/course-syllabus",
+    href: "/dashboard",
     icon: ClipboardList,
     matchPrefix: "/wizard",
   },

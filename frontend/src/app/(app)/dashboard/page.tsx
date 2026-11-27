@@ -1,69 +1,241 @@
-import Link from "next/link";
-import { ArrowRight, ClipboardList, BookOpen, Presentation } from "lucide-react";
-import { buttonClassName } from "@/components/ui/button";
+"use client";
+
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { BookOpen, ClipboardList, Plus, Presentation, Trash2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { Card, CardDescription, CardTitle } from "@/components/ui/card";
+import { ErrorBanner } from "@/components/ui/error-banner";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { createAssessment, deleteAssessment, listAssessments } from "@/lib/api/assessments";
+import { ApiError } from "@/lib/api-client";
 import { cn } from "@/lib/utils";
+import type { AssessmentResponse, AssessmentStatus } from "@/types/assessment";
+
+const STATUS_LABEL: Record<AssessmentStatus, string> = {
+  draft: "Draft",
+  tos_generated: "TOS generated",
+  tqs_generated: "Questions generated",
+  exported: "Exported",
+};
+
+const STATUS_COLOR: Record<AssessmentStatus, string> = {
+  draft: "bg-muted text-muted-foreground",
+  tos_generated: "bg-primary-muted text-primary",
+  tqs_generated: "bg-primary-muted text-primary",
+  exported: "bg-success/10 text-success",
+};
+
+/** Which wizard step "Continue" should open, based on how far the assessment has gotten. */
+function continueStep(status: AssessmentStatus): string {
+  return status === "draft" ? "course-syllabus" : "questions";
+}
+
+function formatUpdatedAt(iso: string): string {
+  try {
+    return new Date(iso).toLocaleString(undefined, {
+      dateStyle: "medium",
+      timeStyle: "short",
+    });
+  } catch {
+    return iso;
+  }
+}
 
 export default function DashboardPage() {
+  const router = useRouter();
+  const [assessments, setAssessments] = useState<AssessmentResponse[] | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [creating, setCreating] = useState(false);
+  const [createError, setCreateError] = useState<string | null>(null);
+  const [pendingDeleteId, setPendingDeleteId] = useState<number | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+
+  function loadAssessments() {
+    setLoadError(null);
+    listAssessments()
+      .then(setAssessments)
+      .catch((err) => {
+        setLoadError(err instanceof ApiError ? err.message : "Couldn't load your assessments.");
+      });
+  }
+
+  useEffect(() => {
+    loadAssessments();
+  }, []);
+
+  async function handleNewAssessment() {
+    setCreateError(null);
+    setCreating(true);
+    try {
+      const assessment = await createAssessment();
+      router.push(`/wizard/${assessment.id}/course-syllabus`);
+    } catch (err) {
+      setCreateError(err instanceof ApiError ? err.message : "Couldn't start a new assessment.");
+    } finally {
+      setCreating(false);
+    }
+  }
+
+  async function confirmDelete() {
+    if (pendingDeleteId === null) return;
+    setDeleteError(null);
+    setDeleting(true);
+    try {
+      await deleteAssessment(pendingDeleteId);
+      setAssessments((prev) => prev?.filter((a) => a.id !== pendingDeleteId) ?? prev);
+      setPendingDeleteId(null);
+    } catch (err) {
+      setDeleteError(err instanceof ApiError ? err.message : "Couldn't delete this assessment.");
+    } finally {
+      setDeleting(false);
+    }
+  }
+
+  const pendingDelete = assessments?.find((a) => a.id === pendingDeleteId) ?? null;
+
   return (
-    <div className="animate-fade-in-up space-y-8">
+    <div className="animate-fade-in-up space-y-10">
       <div className="space-y-2">
         <h1 className="font-display text-2xl font-semibold tracking-tight text-foreground">
           You&apos;re in.
         </h1>
-        <p className="max-w-md text-sm text-muted-foreground">
-          Pick a module to get started.
-        </p>
+        <p className="max-w-md text-sm text-muted-foreground">Pick a module to get started.</p>
       </div>
 
-      <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
-        <Card className="flex flex-col gap-4">
-          <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary-muted text-primary">
-            <ClipboardList className="h-5 w-5" aria-hidden="true" />
+      <section className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <ClipboardList className="h-5 w-5 text-primary" aria-hidden="true" />
+            <h2 className="font-display text-lg font-semibold text-foreground">Assessment Generator</h2>
           </div>
-          <div className="space-y-1.5">
-            <CardTitle>Assessment Generator</CardTitle>
-            <CardDescription>
-              Turn a syllabus into outcomes, a Table of Specification, and a finished question
-              set.
-            </CardDescription>
-          </div>
-          <Link href="/wizard/course-syllabus" className={cn("mt-auto self-start", buttonClassName("primary"))}>
-            Start the workflow
-            <ArrowRight className="h-4 w-4" aria-hidden="true" />
-          </Link>
-        </Card>
+          <Button type="button" variant="primary" onClick={() => void handleNewAssessment()} loading={creating}>
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            {creating ? "Starting…" : "New assessment"}
+          </Button>
+        </div>
 
-        <Card aria-disabled="true" className="flex flex-col gap-4 opacity-60">
-          <div className="flex items-start justify-between">
-            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-muted text-muted-foreground">
-              <BookOpen className="h-5 w-5" aria-hidden="true" />
-            </div>
-            <span className="rounded-full border border-border bg-surface-hover px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
-              Coming Soon
-            </span>
-          </div>
-          <div className="space-y-1.5">
-            <CardTitle>Lesson Planner</CardTitle>
-            <CardDescription>Generate structured lesson plans from your outcomes.</CardDescription>
-          </div>
-        </Card>
+        {createError && <ErrorBanner message={createError} />}
+        {loadError && <ErrorBanner message={loadError} onRetry={loadAssessments} />}
+        {deleteError && <ErrorBanner message={deleteError} />}
 
-        <Card aria-disabled="true" className="flex flex-col gap-4 opacity-60">
-          <div className="flex items-start justify-between">
-            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-muted text-muted-foreground">
-              <Presentation className="h-5 w-5" aria-hidden="true" />
+        {assessments === null && !loadError ? (
+          <p className="text-sm text-muted-foreground">Loading your assessments…</p>
+        ) : assessments && assessments.length === 0 ? (
+          <Card className="flex flex-col items-center gap-2 py-10 text-center">
+            <ClipboardList className="h-8 w-8 text-muted-foreground" aria-hidden="true" />
+            <p className="text-sm text-muted-foreground">
+              No assessments yet. Start one to turn a syllabus into a finished question set.
+            </p>
+          </Card>
+        ) : assessments ? (
+          <div className="overflow-hidden rounded-xl border border-border">
+            <div className="divide-y divide-border">
+              {assessments.map((a) => (
+                <div
+                  key={a.id}
+                  className="flex flex-wrap items-center gap-4 bg-elevated px-5 py-4 sm:flex-nowrap"
+                >
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <p className="truncate text-sm font-medium text-foreground">
+                      {a.course_code || a.course_title ? (
+                        <>
+                          {a.course_code}
+                          {a.course_code && a.course_title ? " — " : ""}
+                          {a.course_title}
+                        </>
+                      ) : (
+                        <span className="text-muted-foreground">Untitled assessment</span>
+                      )}
+                    </p>
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+                      <span>{a.exam_term}</span>
+                      <span aria-hidden="true">·</span>
+                      <span>Updated {formatUpdatedAt(a.updated_at)}</span>
+                    </div>
+                  </div>
+                  <span
+                    className={cn(
+                      "shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold",
+                      STATUS_COLOR[a.status]
+                    )}
+                  >
+                    {STATUS_LABEL[a.status]}
+                  </span>
+                  <div className="flex shrink-0 items-center gap-2">
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      className="h-9 px-3 text-xs"
+                      onClick={() => router.push(`/wizard/${a.id}/${continueStep(a.status)}`)}
+                    >
+                      Continue
+                    </Button>
+                    <button
+                      type="button"
+                      onClick={() => setPendingDeleteId(a.id)}
+                      aria-label="Delete assessment"
+                      title="Delete assessment"
+                      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-surface-hover hover:text-danger"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </div>
+                </div>
+              ))}
             </div>
-            <span className="rounded-full border border-border bg-surface-hover px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
-              Coming Soon
-            </span>
           </div>
-          <div className="space-y-1.5">
-            <CardTitle>Presentation Maker</CardTitle>
-            <CardDescription>Turn a lesson plan into a ready-to-teach slide deck.</CardDescription>
-          </div>
-        </Card>
-      </div>
+        ) : null}
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="font-display text-lg font-semibold text-foreground">More modules</h2>
+        <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+          <Card aria-disabled="true" className="flex flex-col gap-4 opacity-60">
+            <div className="flex items-start justify-between">
+              <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-muted text-muted-foreground">
+                <BookOpen className="h-5 w-5" aria-hidden="true" />
+              </div>
+              <span className="rounded-full border border-border bg-surface-hover px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+                Coming Soon
+              </span>
+            </div>
+            <div className="space-y-1.5">
+              <CardTitle>Lesson Planner</CardTitle>
+              <CardDescription>Generate structured lesson plans from your outcomes.</CardDescription>
+            </div>
+          </Card>
+
+          <Card aria-disabled="true" className="flex flex-col gap-4 opacity-60">
+            <div className="flex items-start justify-between">
+              <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-muted text-muted-foreground">
+                <Presentation className="h-5 w-5" aria-hidden="true" />
+              </div>
+              <span className="rounded-full border border-border bg-surface-hover px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+                Coming Soon
+              </span>
+            </div>
+            <div className="space-y-1.5">
+              <CardTitle>Presentation Maker</CardTitle>
+              <CardDescription>Turn a lesson plan into a ready-to-teach slide deck.</CardDescription>
+            </div>
+          </Card>
+        </div>
+      </section>
+
+      <ConfirmDialog
+        open={pendingDeleteId !== null}
+        title="Delete this assessment?"
+        message={
+          pendingDelete
+            ? `This permanently deletes "${pendingDelete.course_code || pendingDelete.course_title || "this assessment"}" and everything in it — outcomes, TOS, and generated questions. This can't be undone.`
+            : "This permanently deletes the assessment and everything in it. This can't be undone."
+        }
+        confirming={deleting}
+        onConfirm={() => void confirmDelete()}
+        onCancel={() => setPendingDeleteId(null)}
+      />
     </div>
   );
 }
