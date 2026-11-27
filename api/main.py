@@ -5,7 +5,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from core.config import FRONTEND_ORIGIN
 from core.database import init_db
-from api.routers import auth, bloom, export, outcomes, question_types, questions, syllabus, tos, tqs
+from api.routers import auth
 from api.routers import (
     assessment_bloom,
     assessment_course,
@@ -53,17 +53,8 @@ app.add_middleware(
 )
 
 app.include_router(auth.router)
-app.include_router(syllabus.router)
-app.include_router(outcomes.router)
-app.include_router(bloom.router)
-app.include_router(question_types.router)
-app.include_router(tos.router)
-app.include_router(tqs.router)
-app.include_router(questions.router)
-app.include_router(export.router)
 
-# Phase 2b: new DB-backed routes under /api/assessments/... -- additive only,
-# none of the legacy /api/... routes above are modified or removed.
+# DB-backed routes under /api/assessments/...
 app.include_router(assessments.router)
 app.include_router(assessment_course.router)
 app.include_router(assessment_syllabus.router)

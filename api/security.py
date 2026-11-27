@@ -1,10 +1,26 @@
 from datetime import datetime, timedelta, timezone
-from typing import Tuple
+from typing import Set, Tuple
 
 import bcrypt
 import jwt
 
 from core.config import JWT_SECRET_KEY, JWT_ALGORITHM, JWT_EXPIRE_MINUTES
+
+# Logged-out JWTs can't be reused until they expire on their own. In-memory and
+# per-process (same durability as the old per-session store it was split off
+# from) -- a restart clears it, which just means a logged-out token becomes
+# valid again until it naturally expires. Not persisted to Postgres: this is
+# revocation bookkeeping, not assessment data.
+_REVOKED_SESSIONS: Set[str] = set()
+
+
+def revoke_session(session_id: str) -> None:
+    """Called on logout: invalidates the session id."""
+    _REVOKED_SESSIONS.add(session_id)
+
+
+def is_revoked(session_id: str) -> bool:
+    return session_id in _REVOKED_SESSIONS
 
 
 def verify_password(password: str, password_hash: str) -> bool:

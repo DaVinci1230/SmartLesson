@@ -8,8 +8,7 @@ from sqlalchemy.orm import Session
 
 from core.config import GEMINI_API_KEY
 from core import database as _database
-from api.security import decode_access_token
-from api.store import get_store, is_revoked
+from api.security import decode_access_token, is_revoked
 
 bearer_scheme = HTTPBearer(auto_error=True)
 
@@ -45,20 +44,12 @@ def get_current_auth(
     )
 
 
-def get_session_store(auth: AuthContext = Depends(get_current_auth)) -> dict:
-    """The ownership boundary: every route that depends on this can only ever
-    reach the store tied to its own validated JWT's session id."""
-    return get_store(auth.session_id)
-
-
 def get_gemini_key() -> str:
     """Server-side only. No request model in this API ever accepts an api_key field."""
     return GEMINI_API_KEY
 
 
-# ===================== Phase 2b: DB-backed assessments (additive) =====================
-# Everything below is new and only used by the /api/assessments/... routes. None of
-# the dependencies above are touched, so every existing /api/... route is unaffected.
+# ===================== DB-backed assessments =====================
 
 
 def get_db() -> Generator[Session, None, None]:
@@ -76,8 +67,7 @@ def get_current_db_user(
     auth: AuthContext = Depends(get_current_auth),
     db: Session = Depends(get_db),
 ):
-    """Maps the JWT's username to its `users` row. Only called by /api/assessments/...
-    routes -- the legacy /api/... routes never touch the database."""
+    """Maps the JWT's username to its `users` row."""
     from models.user import User
 
     user = db.query(User).filter(User.username == auth.username).first()

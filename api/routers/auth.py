@@ -5,8 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from core.config import ADMIN_USERNAME, ADMIN_PASSWORD_HASH, JWT_EXPIRE_MINUTES
 from api.deps import AuthContext, get_current_auth
 from api.schemas import LoginRequest, TokenResponse, SessionInfo, MessageResponse
-from api.security import verify_password, create_access_token
-from api.store import revoke_session
+from api.security import verify_password, create_access_token, revoke_session
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 
