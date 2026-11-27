@@ -1,10 +1,13 @@
 from datetime import datetime, timezone
+from typing import Generator
 
 import jwt
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
+from sqlalchemy.orm import Session
 
 from core.config import GEMINI_API_KEY
+from core import database as _database
 from api.security import decode_access_token
 from api.store import get_store, is_revoked
 
@@ -51,3 +54,51 @@ def get_session_store(auth: AuthContext = Depends(get_current_auth)) -> dict:
 def get_gemini_key() -> str:
     """Server-side only. No request model in this API ever accepts an api_key field."""
     return GEMINI_API_KEY
+
+
+# ===================== Phase 2b: DB-backed assessments (additive) =====================
+# Everything below is new and only used by the /api/assessments/... routes. None of
+# the dependencies above are touched, so every existing /api/... route is unaffected.
+
+
+def get_db() -> Generator[Session, None, None]:
+    # Looked up as a module attribute (not `from core.database import SessionLocal`)
+    # so tests can point core.database.SessionLocal at a separate test database
+    # before the app ever runs, regardless of import order.
+    db = _database.SessionLocal()
+    try:
+        yield db
+    finally:
+        db.close()
+
+
+def get_current_db_user(
+    auth: AuthContext = Depends(get_current_auth),
+    db: Session = Depends(get_db),
+):
+    """Maps the JWT's username to its `users` row. Only called by /api/assessments/...
+    routes -- the legacy /api/... routes never touch the database."""
+    from models.user import User
+
+    user = db.query(User).filter(User.username == auth.username).first()
+    if user is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Authenticated user has no matching database row",
+        )
+    return user
+
+
+def get_assessment(
+    assessment_id: int,
+    user=Depends(get_current_db_user),
+    db: Session = Depends(get_db),
+):
+    """404s if the assessment doesn't exist or isn't owned by the current user --
+    deliberately the same status for both, so ownership can't be probed."""
+    from models.assessment import Assessment
+
+    assessment = db.get(Assessment, assessment_id)
+    if assessment is None or assessment.user_id != user.id:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Assessment not found")
+    return assessment

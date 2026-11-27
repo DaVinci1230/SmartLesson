@@ -32,6 +32,10 @@ sample_syllabus.pdf
 # negation has to reach the files directly.)
 !legacy/streamlit_tests/**
 !legacy/streamlit_sample_outputs/**
+# Same issue for the real pytest suite: test_*.py matches tests/test_assessment_api.py
+# by basename, which would silently drop it from version control. Narrowly negated
+# (not !tests/**) so tests/__pycache__/ stays ignored like any other __pycache__/.
+!tests/test_*.py
 
 # IDE
 .vscode/
