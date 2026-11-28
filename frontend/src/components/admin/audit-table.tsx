@@ -3,7 +3,8 @@ import { formatDateTime } from "@/lib/format";
 import type { AuditLogEntry } from "@/types/admin";
 
 function toneFor(action: string): BadgeTone {
-  if (action === "auth.login_failed" || action === "auth.locked" || action.endsWith("deactivated")) return "danger";
+  if (action === "auth.login_failed" || action === "auth.locked" || action.endsWith("deactivated") || action.endsWith("denied"))
+    return "danger";
   if (action.startsWith("auth.")) return "neutral";
   if (action.endsWith("created") || action.endsWith("reactivated")) return "success";
   return "primary";

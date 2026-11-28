@@ -6,7 +6,8 @@ from pydantic import BaseModel, Field, field_validator
 
 SubmissionStatus = Literal["in_review", "denied", "approved", "printed", "withdrawn"]
 StageName = Literal["program_head", "qa_officer", "academic_office", "custodian"]
-StageStatus = Literal["pending", "on_process", "approved", "denied"]
+StageStatus = Literal["pending", "on_process", "approved", "denied", "cancelled"]
+PrintStatus = Literal["pending", "on_process", "printed"]
 
 
 class ChecklistItem(BaseModel):
@@ -65,6 +66,12 @@ class StageInfo(BaseModel):
     copies_confirmed: Optional[int] = None
 
 
+class PrintRequestInfo(BaseModel):
+    status: PrintStatus
+    copies: int
+    printed_at: Optional[datetime] = None
+
+
 class VersionInfo(BaseModel):
     version_no: int
     is_current: bool
@@ -74,6 +81,7 @@ class VersionInfo(BaseModel):
     faculty_note: Optional[str] = None
     content_hash: str
     stages: list[StageInfo]
+    print_request: Optional[PrintRequestInfo] = None
 
 
 class TimelineEntry(BaseModel):

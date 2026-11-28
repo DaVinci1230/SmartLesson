@@ -2,7 +2,8 @@
 
 export type SubmissionStatus = "in_review" | "denied" | "approved" | "printed" | "withdrawn";
 export type StageName = "program_head" | "qa_officer" | "academic_office" | "custodian";
-export type StageStatus = "pending" | "on_process" | "approved" | "denied";
+export type StageStatus = "pending" | "on_process" | "approved" | "denied" | "cancelled";
+export type PrintStatus = "pending" | "on_process" | "printed";
 
 export interface ChecklistItem {
   key: "course_details" | "tos_generated" | "questions_complete";
@@ -48,6 +49,12 @@ export interface StageInfo {
   copies_confirmed: number | null;
 }
 
+export interface PrintRequestInfo {
+  status: PrintStatus;
+  copies: number;
+  printed_at: string | null;
+}
+
 export interface VersionInfo {
   version_no: number;
   is_current: boolean;
@@ -57,6 +64,7 @@ export interface VersionInfo {
   faculty_note: string | null;
   content_hash: string;
   stages: StageInfo[];
+  print_request: PrintRequestInfo | null;
 }
 
 export interface TimelineEntry {

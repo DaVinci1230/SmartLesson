@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -7,6 +8,7 @@ import {
   ClipboardCheck,
   ClipboardList,
   GraduationCap,
+  Hand,
   History,
   LayoutDashboard,
   Presentation,
@@ -15,6 +17,9 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useCurrentUser } from "@/lib/session";
+import { getReviewCounts } from "@/lib/api/reviews";
+import { DATA_CHANGED_EVENT } from "@/lib/api-client";
+import { ACTIVE_REVIEWER_ROLES } from "@/lib/roles";
 import type { Role } from "@/types/auth";
 
 interface NavItem {
@@ -49,6 +54,7 @@ const ADMIN_NAV: NavItem[] = [
   { label: "Overview", href: "/admin", icon: LayoutDashboard, exact: true },
   { label: "Users", href: "/admin/users", icon: Users },
   { label: "Programs", href: "/admin/programs", icon: GraduationCap },
+  { label: "Review Claims", href: "/admin/claims", icon: Hand },
   { label: "Audit Log", href: "/admin/audit-log", icon: ScrollText },
 ];
 
@@ -66,10 +72,31 @@ function navFor(role: Role): NavItem[] {
   }
 }
 
+/** Number of items waiting at the user's review stage (null for non-reviewers). */
+function useWaitingCount(enabled: boolean): number | null {
+  const [count, setCount] = useState<number | null>(null);
+  useEffect(() => {
+    if (!enabled) return;
+    const load = () =>
+      getReviewCounts()
+        .then((c) => setCount(c.waiting))
+        .catch(() => undefined);
+    load();
+    window.addEventListener(DATA_CHANGED_EVENT, load);
+    const timer = window.setInterval(load, 60_000);
+    return () => {
+      window.removeEventListener(DATA_CHANGED_EVENT, load);
+      window.clearInterval(timer);
+    };
+  }, [enabled]);
+  return count;
+}
+
 /** Fixed-width left navigation for every authenticated route. */
 export function Sidebar() {
   const pathname = usePathname();
   const user = useCurrentUser();
+  const waiting = useWaitingCount(ACTIVE_REVIEWER_ROLES.includes(user.role));
 
   return (
     <aside className="sticky top-16 h-[calc(100vh-4rem)] w-60 shrink-0 border-r border-border bg-surface">
@@ -109,7 +136,18 @@ export function Sidebar() {
               )}
             >
               <Icon className="h-4 w-4" aria-hidden="true" />
-              {item.label}
+              <span className="flex-1">{item.label}</span>
+              {item.href === "/reviews" && waiting !== null && waiting > 0 && (
+                <span
+                  className={cn(
+                    "rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums",
+                    isActive ? "bg-primary-foreground/20 text-primary-foreground" : "bg-primary-muted text-primary"
+                  )}
+                  aria-label={`${waiting} waiting`}
+                >
+                  {waiting}
+                </span>
+              )}
             </Link>
           );
         })}

@@ -14,6 +14,7 @@ from api import audit
 from api.submission_schemas import (
     ActorRef,
     ChecklistItem,
+    PrintRequestInfo,
     ReviewSummary,
     StageInfo,
     SubmissionDetail,
@@ -30,6 +31,7 @@ from models.submission import (
     SKIP_PROGRAM_HEAD_COMMENT,
     STAGE_SEQ,
     ExamSubmission,
+    PrintRequest,
     ReviewAction,
     ReviewStage,
     SubmissionVersion,
@@ -150,6 +152,22 @@ def submit(
             },
         )
 
+    # A faculty submission must have someone to review it at the first stage.
+    # (Program heads skip that stage, so this only applies to faculty.)
+    if user.role != "program_head":
+        has_head = (
+            db.query(User.id)
+            .filter(User.program_id == user.program_id, User.role == "program_head", User.is_active.is_(True))
+            .first()
+        )
+        if not has_head:
+            program = db.get(Program, user.program_id)
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=f"{program.code if program else 'Your program'} has no active Program Head. "
+                "Please contact the administrator.",
+            )
+
     snapshot = build_snapshot(db, assessment)
     previous_status = sub.status if sub else None
     is_resubmission = sub is not None
@@ -229,6 +247,7 @@ def withdraw(db: Session, assessment: Assessment, user: User, *, comment: Option
         )
     version = db.get(SubmissionVersion, sub.current_version_id)
     withdrawn_stage = sub.current_stage
+    stage.status = "cancelled"
     sub.status = "withdrawn"
     sub.current_stage = None
     _action(
@@ -299,6 +318,10 @@ def submission_detail(db: Session, assessment_id: int) -> SubmissionDetail:
         .all()
     )
     actions = db.query(ReviewAction).filter(ReviewAction.submission_id == sub.id).order_by(ReviewAction.id).all()
+    prints = {
+        p.version_id: PrintRequestInfo(status=p.status, copies=p.copies, printed_at=p.printed_at)
+        for p in db.query(PrintRequest).filter(PrintRequest.version_id.in_(version_no_by_id.keys())).all()
+    }
 
     user_ids = {v.submitted_by for v in versions} | {a.actor_id for a in actions}
     user_ids |= {s.claimed_by for s in stages if s.claimed_by} | {s.acted_by for s in stages if s.acted_by}
@@ -344,6 +367,7 @@ def submission_detail(db: Session, assessment_id: int) -> SubmissionDetail:
                 faculty_note=v.faculty_note,
                 content_hash=v.content_hash,
                 stages=stages_by_version.get(v.id, []),
+                print_request=prints.get(v.id),
             )
             for v in versions
         ],

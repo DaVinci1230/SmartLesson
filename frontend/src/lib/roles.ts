@@ -27,6 +27,9 @@ export const AUTHOR_ROLES: Role[] = ["faculty", "program_head"];
 /** Roles that will act on submissions in the review workflow (Phase B+). */
 export const REVIEWER_ROLES: Role[] = ["program_head", "qa_officer", "academic_office", "custodian"];
 
+/** Roles with a review stage (custodian works the print queue instead). */
+export const ACTIVE_REVIEWER_ROLES: Role[] = ["program_head", "qa_officer", "academic_office"];
+
 export const ADMIN_ROLES: Role[] = ["admin"];
 
 /** Where each role lands after login (and where a blocked page bounces it). */

@@ -29,6 +29,7 @@ const ACTION_FILTERS: { value: string; label: string }[] = [
   { value: "program", label: "Program changes" },
   { value: "assessment", label: "Assessment ownership changes" },
   { value: "submission", label: "Submissions (submit / withdraw)" },
+  { value: "review", label: "Review actions (claim / approve / deny)" },
 ];
 
 export default function AdminAuditLogPage() {

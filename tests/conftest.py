@@ -109,6 +109,15 @@ def make_user(
         return u
 
 
+def make_author(role: str = "faculty", *, with_head: bool = True) -> User:
+    """A fresh author in a fresh program. Faculty get an active program head in
+    that program too (submit is refused without one) unless with_head=False."""
+    program = make_program()
+    if role == "faculty" and with_head:
+        make_user("program_head", program_id=program.id)
+    return make_user(role, program_id=program.id)
+
+
 def login(client: TestClient, username: str, password: str = TEST_PASSWORD) -> dict:
     """Real login through the API; returns request headers for that user."""
     resp = client.post("/api/auth/login", json={"username": username, "password": password}, headers={"Authorization": ""})

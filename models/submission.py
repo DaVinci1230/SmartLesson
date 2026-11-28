@@ -8,7 +8,8 @@ stages, and the immutable action record.
   review_actions      append-only record of every action (DB trigger) -- this
                       is the "signature": who, as what role, did what, when
 
-Print stage (custodian) lives in print_requests (Phase D).
+  print_requests      custodian hand-off, created when Academic Office
+                      confirms & forwards (custodian UI: Phase D)
 """
 from datetime import datetime
 from typing import Optional
@@ -39,7 +40,14 @@ RESUBMITTABLE_STATUSES = ("withdrawn", "denied")
 REVIEW_STAGES = ("program_head", "qa_officer", "academic_office")
 STAGE_SEQ = {s: i for i, s in enumerate(REVIEW_STAGES, start=1)}
 CURRENT_STAGES = REVIEW_STAGES + ("custodian",)
-STAGE_STATUSES = ("pending", "on_process", "approved", "denied")
+# cancelled: the stage was still pending when the author withdrew the version.
+STAGE_STATUSES = ("pending", "on_process", "approved", "denied", "cancelled")
+PRINT_STATUSES = ("pending", "on_process", "printed")
+
+# Which stage each reviewer role works (program heads only for their own program).
+REVIEWER_STAGE_BY_ROLE = {"program_head": "program_head", "qa_officer": "qa_officer", "academic_office": "academic_office"}
+NEXT_STAGE = {"program_head": "qa_officer", "qa_officer": "academic_office", "academic_office": None}
+DENY_COMMENT_MIN_LENGTH = 10
 
 REVIEW_ACTIONS = (
     "submit",
@@ -167,3 +175,24 @@ class ReviewAction(Base):
     to_status: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     comment: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+
+class PrintRequest(Base):
+    """One per approved version: the custodian's work item (Phase D acts on it)."""
+
+    __tablename__ = "print_requests"
+    __table_args__ = (
+        UniqueConstraint("version_id", name="uq_print_requests_version"),
+        CheckConstraint(f"status IN ({_in(PRINT_STATUSES)})", name="ck_print_requests_status"),
+        CheckConstraint("copies > 0", name="ck_print_requests_copies_positive"),
+        Index("ix_print_requests_status", "status"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    version_id: Mapped[int] = mapped_column(ForeignKey("submission_versions.id"), nullable=False)
+    copies: Mapped[int] = mapped_column(nullable=False)
+    status: Mapped[str] = mapped_column(Text, nullable=False)
+    claimed_by: Mapped[Optional[int]] = mapped_column(ForeignKey("users.id"), nullable=True)
+    printed_by: Mapped[Optional[int]] = mapped_column(ForeignKey("users.id"), nullable=True)
+    printed_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    notes: Mapped[Optional[str]] = mapped_column(Text, nullable=True)

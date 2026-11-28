@@ -16,15 +16,13 @@ from models.assessment import Assessment
 from models.audit_log import AuditLog
 from models.submission import ExamSubmission, ReviewAction, ReviewStage, SubmissionVersion
 from services.exam_snapshot import build_snapshot, content_hash
-from tests.conftest import login, make_program, make_user
+from tests.conftest import login, make_author, make_program, make_user
 
 SUBMISSION_ROUTER_PATHS = ("/submit", "/withdraw")
 MARKER = "SNAPSHOT-CONTENT-MARKER"
 
 
-def _author(role="faculty"):
-    """A fresh author in a fresh program (so program-head uniqueness never collides)."""
-    return make_user(role, program_id=make_program().id)
+_author = make_author
 
 
 def _build(client, headers, *, course_code=f"{MARKER}-CS101", course_title="Intro to CS", stop_after=None) -> int:

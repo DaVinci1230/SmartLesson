@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { ChevronDown, Download, Send, Undo2 } from "lucide-react";
+import { AlertTriangle, ChevronDown, Download, Send, Undo2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardDescription, CardTitle } from "@/components/ui/card";
@@ -12,7 +12,10 @@ import { ReviewTimeline, ReviewTracker } from "@/components/submission/review-tr
 import { SubmitDialog } from "@/components/submission/submit-dialog";
 import { DATA_CHANGED_EVENT, ApiError } from "@/lib/api-client";
 import { exportVersionTos, exportVersionTqs, getReadiness, withdrawSubmission } from "@/lib/api/submission";
-import { canSubmitFrom, reviewSummaryText, reviewTone } from "@/lib/review";
+import { STAGE_LABEL, canSubmitFrom, reviewSummaryText, reviewTone } from "@/lib/review";
+import { ROLE_LABEL } from "@/lib/roles";
+import { Select } from "@/components/ui/select";
+import type { Role } from "@/types/auth";
 import { downloadBlob } from "@/lib/utils";
 import { useWizardSubmission } from "@/lib/wizard/submission-context";
 import type { ReadinessResponse } from "@/types/submission";
@@ -32,6 +35,7 @@ export function SubmissionPanel({ assessmentId }: { assessmentId: string }) {
   const [error, setError] = useState<string | null>(null);
   const [showLog, setShowLog] = useState(false);
   const [downloading, setDownloading] = useState<string | null>(null);
+  const [selectedNo, setSelectedNo] = useState<number | null>(null);
 
   const sub = detail?.submission ?? null;
   const submittable = canSubmitFrom(sub?.status);
@@ -56,6 +60,7 @@ export function SubmissionPanel({ assessmentId }: { assessmentId: string }) {
     setWithdrawing(true);
     try {
       setDetail(await withdrawSubmission(assessmentId, withdrawReason.trim()));
+      setSelectedNo(null);
       setWithdrawOpen(false);
       setWithdrawReason("");
     } catch (err) {
@@ -83,6 +88,9 @@ export function SubmissionPanel({ assessmentId }: { assessmentId: string }) {
 
   if (!detail) return null;
   const current = detail.versions.find((v) => v.is_current) ?? detail.versions[0];
+  // Which version the tracker + downloads show; defaults to the current one.
+  const shown = detail.versions.find((v) => v.version_no === selectedNo) ?? current;
+  const deniedStage = sub?.status === "denied" ? current?.stages.find((st) => st.status === "denied") : undefined;
 
   return (
     <Card className="mb-8 space-y-5">
@@ -123,22 +131,59 @@ export function SubmissionPanel({ assessmentId }: { assessmentId: string }) {
         </div>
       )}
 
+      {deniedStage && (
+        <div className="flex items-start gap-3 rounded-lg border border-danger/30 bg-danger/10 p-4 text-sm" role="alert">
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-danger" aria-hidden="true" />
+          <div className="space-y-1">
+            <p className="font-medium text-foreground">
+              Returned at the {STAGE_LABEL[deniedStage.stage]} stage
+              {deniedStage.acted_by &&
+                ` by ${deniedStage.acted_by.full_name} (${ROLE_LABEL[deniedStage.acted_by.role as Role] ?? deniedStage.acted_by.role})`}
+            </p>
+            {deniedStage.comment && <p className="whitespace-pre-wrap text-foreground/90">{deniedStage.comment}</p>}
+            <p className="text-xs text-muted-foreground">
+              Editing is unlocked. Make the changes, then resubmit — it starts again from the first review stage as
+              version {(current?.version_no ?? 0) + 1}.
+            </p>
+          </div>
+        </div>
+      )}
+
       {error && <ErrorBanner message={error} />}
 
-      {current && sub && (
+      {shown && sub && (
         <div className="space-y-4">
-          <ReviewTracker detail={detail} version={current} />
+          <ReviewTracker detail={detail} version={shown} />
           <div className="flex flex-wrap items-center gap-2 border-t border-border pt-4">
-            <span className="mr-1 text-xs text-muted-foreground">Submitted version {current.version_no}:</span>
-            <Button variant="secondary" className="h-8 px-3 text-xs" loading={downloading === "tos"} onClick={() => void download("tos", current.version_no)}>
+            {detail.versions.length > 1 ? (
+              <label className="mr-1 flex items-center gap-2 text-xs text-muted-foreground">
+                Version
+                <Select
+                  aria-label="Choose a submitted version"
+                  className="h-8 w-auto py-0 pr-8 text-xs"
+                  value={shown.version_no}
+                  onChange={(e) => setSelectedNo(Number(e.target.value))}
+                >
+                  {detail.versions.map((v) => (
+                    <option key={v.version_no} value={v.version_no}>
+                      v{v.version_no}
+                      {v.is_current ? " (current)" : ""}
+                    </option>
+                  ))}
+                </Select>
+              </label>
+            ) : (
+              <span className="mr-1 text-xs text-muted-foreground">Submitted version {shown.version_no}:</span>
+            )}
+            <Button variant="secondary" className="h-8 px-3 text-xs" loading={downloading === "tos"} onClick={() => void download("tos", shown.version_no)}>
               <Download className="h-3.5 w-3.5" aria-hidden="true" />
               TOS (.xlsx)
             </Button>
-            <Button variant="secondary" className="h-8 px-3 text-xs" loading={downloading === "docx"} onClick={() => void download("docx", current.version_no)}>
+            <Button variant="secondary" className="h-8 px-3 text-xs" loading={downloading === "docx"} onClick={() => void download("docx", shown.version_no)}>
               <Download className="h-3.5 w-3.5" aria-hidden="true" />
               Questions (.docx)
             </Button>
-            <Button variant="secondary" className="h-8 px-3 text-xs" loading={downloading === "pdf"} onClick={() => void download("pdf", current.version_no)}>
+            <Button variant="secondary" className="h-8 px-3 text-xs" loading={downloading === "pdf"} onClick={() => void download("pdf", shown.version_no)}>
               <Download className="h-3.5 w-3.5" aria-hidden="true" />
               Questions (.pdf)
             </Button>
@@ -163,6 +208,7 @@ export function SubmissionPanel({ assessmentId }: { assessmentId: string }) {
         onSubmitted={(d) => {
           setSubmitOpen(false);
           setDetail(d);
+          setSelectedNo(null);
         }}
       />
 

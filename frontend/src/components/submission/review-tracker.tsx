@@ -3,7 +3,7 @@
 import { Check, CircleDashed, Clock, Loader2, SkipForward, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { formatDateTime } from "@/lib/format";
-import { ACTION_LABEL, STAGE_LABEL, STAGE_STATUS_LABEL } from "@/lib/review";
+import { ACTION_LABEL, PRINT_STATUS_LABEL, STAGE_LABEL, STAGE_STATUS_LABEL } from "@/lib/review";
 import { ROLE_LABEL } from "@/lib/roles";
 import type { Role } from "@/types/auth";
 import type { StageName, SubmissionDetail, TimelineEntry, VersionInfo } from "@/types/submission";
@@ -42,17 +42,40 @@ function buildSteps(detail: SubmissionDetail, version: VersionInfo): Step[] {
     const skip = actions.find((a) => a.action === "skip" && a.stage === name);
     const row = version.stages.find((s) => s.stage === name);
     const label = name === "custodian" ? "Printing" : STAGE_LABEL[name];
+    if (name === "custodian") {
+      const pr = version.print_request;
+      steps.push(
+        pr
+          ? {
+              key: name,
+              label,
+              state: pr.status === "printed" ? "done" : "current",
+              caption: `${PRINT_STATUS_LABEL[pr.status]} · ${pr.copies} copies`,
+              when: pr.printed_at,
+            }
+          : { key: name, label, state: "upcoming", caption: "Not started" }
+      );
+      continue;
+    }
     if (skip) {
       steps.push({ key: name, label, state: "skipped", caption: "Skipped", when: skip.created_at, actor: skip.comment ?? undefined });
     } else if (row) {
       const state: StepState =
-        row.status === "approved" ? "done" : row.status === "denied" ? "denied" : withdrawn ? "withdrawn" : "current";
+        row.status === "approved"
+          ? "done"
+          : row.status === "denied"
+            ? "denied"
+            : row.status === "cancelled" || withdrawn
+              ? "withdrawn"
+              : "current";
       steps.push({
         key: name,
         label,
         state,
-        caption: withdrawn && row.status === "pending" ? "Withdrawn while pending" : STAGE_STATUS_LABEL[row.status],
-        actor: (row.acted_by ?? row.claimed_by)?.full_name,
+        caption: row.status === "cancelled" ? "Cancelled (withdrawn)" : STAGE_STATUS_LABEL[row.status],
+        actor: (row.acted_by ?? row.claimed_by)
+          ? `${(row.acted_by ?? row.claimed_by)!.full_name}${row.copies_confirmed ? ` · ${row.copies_confirmed} copies confirmed` : ""}`
+          : undefined,
         when: row.acted_at,
       });
     } else {

@@ -116,7 +116,7 @@ Authorization is enforced by router-level `require_roles(...)` dependencies on t
 
 ## Exam approval workflow
 
-Faculty → Program Head (of the faculty's program) → QA Officer → Academic Office → Custodian (print). Implemented so far (Phase B): the author side.
+Faculty → Program Head (of the faculty's program) → QA Officer → Academic Office → Custodian (print). Implemented so far: the author side (Phase B) and the review stages (Phase C); the custodian's print queue is Phase D.
 
 - **Readiness** — `GET /api/assessments/{id}/submission-readiness`: course details (code, title, exam term), TOS generated, every TOS slot has a question.
 - **Submit** — `POST /api/assessments/{id}/submit` `{copies_requested, faculty_note?}`: in one transaction, freezes a snapshot of the whole exam into `submission_versions` (SHA-256 `content_hash` of canonical JSON), opens the first review stage (`program_head`, or straight to `qa_officer` with a recorded *skip* when the submitter is a program head), and records the action + an audit entry (no exam content).
@@ -125,13 +125,22 @@ Faculty → Program Head (of the faculty's program) → QA Officer → Academic 
 - **Status** — `GET /api/assessments/{id}/submission`: versions, stages and the full action timeline.
 - **Frozen exports** — `GET /api/assessments/{id}/versions/{n}/tos/export` and `/tqs/export?format=docx|pdf|csv` render from the stored snapshot. Live exports render from a snapshot built on the fly, through the same code (`services/snapshot_export.py`).
 
+**Review stages** (`/api/reviews`, program heads / QA officers / Academic Office):
+
+- **Queues** — `GET /api/reviews?tab=waiting|in_progress|done` (+ `/counts`). Pending stages belong to the stage — and for program heads, the submission's program — not to a person, so a newly appointed program head inherits them. List rows carry course code/title, faculty, program, version, copies and dates; never question content.
+- **Claim / release** — `POST /api/reviews/{stage_id}/claim` (pending → on_process, one holder at a time) and `/release` (claimer). Admins can release any held claim: `/api/admin/review-claims` (audited).
+- **Review** — `GET /api/reviews/{stage_id}`: the frozen snapshot, copies, faculty note, earlier stages' comments and the full history; `/tos/export` and `/tqs/export?format=pdf|docx` render that version.
+- **Approve** — claimer only; opens the next stage (Program Head → QA Officer → Academic Office). At the Academic Office it is **Confirm & Forward**: copies confirmed as requested, submission `approved`, and a `print_requests` row created for the custodian.
+- **Deny** — claimer only, comment of at least 10 characters; submission `denied`, editing unlocks, no later stages. A resubmission is the next version and always restarts at the first stage (Program Head, or QA Officer when the submitter is a program head).
+- Submitting is refused (409) while the faculty's program has no active Program Head. Withdrawing marks the still-pending stage `cancelled`.
+
 `submission_versions` and `review_actions` are immutable at the database level (triggers reject UPDATE/DELETE/TRUNCATE), and an assessment with review history can't be deleted.
 
 ## Repository layout
 
 ```
 api/            FastAPI app: routers, schemas, auth, audit log helper
-alembic/        Database migrations (0001 baseline, 0002 roles/programs/audit, 0003 review workflow)
+alembic/        Database migrations (0001 baseline, 0002 roles/programs/audit, 0003 review workflow, 0004 review stages/print requests)
 scripts/        Operational CLIs (reset_admin, reassign_assessments)
 services/       Business logic (PDF/syllabus extraction, TOS/TQS generation, export)
 core/           Configuration, database engine/startup checks

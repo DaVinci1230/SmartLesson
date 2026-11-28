@@ -1,5 +1,5 @@
 import type { BadgeTone } from "@/components/ui/badge";
-import type { ReviewSummary, StageName, StageStatus, SubmissionStatus } from "@/types/submission";
+import type { PrintStatus, ReviewSummary, StageName, StageStatus, SubmissionStatus } from "@/types/submission";
 
 export const STAGE_LABEL: Record<StageName, string> = {
   program_head: "Program Head",
@@ -13,6 +13,13 @@ export const STAGE_STATUS_LABEL: Record<StageStatus, string> = {
   on_process: "On process",
   approved: "Approved",
   denied: "Denied",
+  cancelled: "Cancelled",
+};
+
+export const PRINT_STATUS_LABEL: Record<PrintStatus, string> = {
+  pending: "Waiting for custodian",
+  on_process: "Printing",
+  printed: "Printed",
 };
 
 export const SUBMISSION_STATUS_LABEL: Record<SubmissionStatus, string> = {
@@ -35,7 +42,7 @@ export const canSubmitFrom = (status: SubmissionStatus | null | undefined) =>
 /** e.g. "Under review — Program Head: Pending" */
 export function reviewSummaryText(r: Pick<ReviewSummary, "status" | "current_stage" | "current_stage_status">): string {
   const head = SUBMISSION_STATUS_LABEL[r.status];
-  if (r.status === "in_review" && r.current_stage) {
+  if ((r.status === "in_review" || r.status === "denied") && r.current_stage) {
     const stage = STAGE_LABEL[r.current_stage];
     return r.current_stage_status ? `${head} — ${stage}: ${STAGE_STATUS_LABEL[r.current_stage_status]}` : `${head} — ${stage}`;
   }
