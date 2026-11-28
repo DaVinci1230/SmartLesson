@@ -5,12 +5,13 @@ from sqlalchemy.orm import Session
 from core.config import MAX_TOS_UPLOAD_MB
 from services.question_type_service import QuestionType, normalize_question_type
 from services.tos_file_parser import parse_tos_file, validate_tos_for_tqs_generation
-from services.tos_service import generate_tos, generate_tos_from_assigned_slots
+from services.tos_service import generate_tos
 from services.tos_slot_assignment_service import assign_question_types_to_bloom_slots
-from services.tos_template_renderer import export_tos_fixed_template
 from services.tos_validation import check_tos_readiness, get_tos_statistics
+from services.exam_snapshot import build_snapshot
+from services.snapshot_export import NothingToExport, render_tos
 from api.db_mappers import outcome_to_response, question_type_cfg_to_response, tos_slot_to_response
-from api.deps import get_assessment, get_db, require_author
+from api.deps import enforce_edit_lock, get_assessment, get_db, require_author
 from api.repositories import assessments as assessments_repo
 from api.repositories import bloom_config as bloom_config_repo
 from api.repositories import outcomes as outcomes_repo
@@ -25,8 +26,9 @@ from api.schemas import (
     TOSValidationResponse,
 )
 
-# Router-level: every route here (current and future) is author-only.
-router = APIRouter(prefix="/api/assessments/{assessment_id}/tos", tags=["assessment-tos"], dependencies=[Depends(require_author)])
+# Router-level: every route here (current and future) is author-only, and
+# write routes are refused while the assessment is under review.
+router = APIRouter(prefix="/api/assessments/{assessment_id}/tos", tags=["assessment-tos"], dependencies=[Depends(require_author), Depends(enforce_edit_lock)])
 
 _BLOOM_FIELDS = ("remember", "understand", "apply", "analyze", "evaluate", "create")
 
@@ -196,56 +198,13 @@ def validate(body: TOSValidateRequest, assessment=Depends(get_assessment), db: S
 
 @router.get("/export")
 def export_tos(assessment=Depends(get_assessment), db: Session = Depends(get_db)):
-    slots_with_labels = tos_slots_repo.list_for_assessment_with_labels(db, assessment.id)
-    if not slots_with_labels:
+    """Live export via the shared snapshot renderer (services/snapshot_export.py)."""
+    try:
+        rendered = render_tos(build_snapshot(db, assessment))
+    except NothingToExport:
         raise HTTPException(status_code=409, detail="No TOS has been generated yet")
-
-    # export_tos_fixed_template()/generate_tos_from_assigned_slots() expect positional
-    # outcome ids (see generate() above) -- translate the real FK ids back for this
-    # export-only call; nothing persisted here uses these positions.
-    ordered_outcomes = outcomes_repo.list_for_assessment(db, assessment.id)
-    real_id_to_position = {o.id: i for i, o in enumerate(ordered_outcomes)}
-    outcomes_for_export = [{"id": i, "text": o.description, "hours": o.hours} for i, o in enumerate(ordered_outcomes)]
-
-    assigned_slots_for_export = [
-        {
-            "outcome_id": real_id_to_position[slot.outcome_id],
-            "outcome_text": slot.outcome_text,
-            "bloom_level": slot.bloom_level,
-            "question_type": label,
-            "points": slot.points,
-        }
-        for slot, label in slots_with_labels
-    ]
-
-    tos_items_matrix, _bloom_totals, points_matrix = generate_tos_from_assigned_slots(assigned_slots_for_export)
-
-    meta = {
-        "name": assessment.instructor,
-        "subject_code": assessment.course_code,
-        "title": assessment.course_title,
-        "semester": assessment.semester,
-        "exam_term": assessment.exam_term or "Midterm",
-        "academic_year": assessment.academic_year,
-        "schedule": "",
-        "course": "",
-        "exam_date": "",
-        "course_content": "",
-    }
-
-    total_items = len(assigned_slots_for_export)
-    total_points = sum(s["points"] for s in assigned_slots_for_export)
-
-    excel = export_tos_fixed_template(
-        meta, outcomes_for_export, tos_items_matrix, total_items, total_points, points_matrix=points_matrix
-    )
-
-    course_code = assessment.course_code or "TOS"
-    exam_term = assessment.exam_term or "Midterm"
-    filename = f"TOS_{course_code}_{exam_term}.xlsx"
-
     return StreamingResponse(
-        excel,
-        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+        rendered.buffer,
+        media_type=rendered.media_type,
+        headers={"Content-Disposition": f'attachment; filename="{rendered.filename}"'},
     )

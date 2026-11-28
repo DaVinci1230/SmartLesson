@@ -1,12 +1,13 @@
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
-from api.deps import get_assessment, get_db, require_author
+from api.deps import enforce_edit_lock, get_assessment, get_db, require_author
 from api.repositories import bloom_config as bloom_config_repo
 from api.schemas import BloomWeights
 
-# Router-level: every route here (current and future) is author-only.
-router = APIRouter(prefix="/api/assessments/{assessment_id}/bloom-config", tags=["assessment-bloom"], dependencies=[Depends(require_author)])
+# Router-level: every route here (current and future) is author-only, and
+# write routes are refused while the assessment is under review.
+router = APIRouter(prefix="/api/assessments/{assessment_id}/bloom-config", tags=["assessment-bloom"], dependencies=[Depends(require_author), Depends(enforce_edit_lock)])
 
 _FIELDS = ("remember", "understand", "apply", "analyze", "evaluate", "create")
 

@@ -3,7 +3,7 @@ from datetime import datetime, timezone
 from typing import Callable, Generator
 
 import jwt
-from fastapi import Depends, HTTPException, status
+from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
@@ -126,6 +126,47 @@ def get_gemini_key() -> str:
 # ===================== DB-backed assessments =====================
 
 
+EDIT_LOCKED_DETAIL = "This assessment is under review and cannot be edited."
+_READ_METHODS = {"GET", "HEAD", "OPTIONS"}
+
+
+def is_locked(db: Session, assessment_id: int) -> bool:
+    """True while the assessment's submission is in review / approved / printed."""
+    from api.submissions import latest_submission
+    from models.submission import LOCKED_STATUSES
+
+    sub = latest_submission(db, assessment_id)
+    return sub is not None and sub.status in LOCKED_STATUSES
+
+
+def enforce_edit_lock(
+    request: Request,
+    user: User = Depends(require_author),
+    db: Session = Depends(get_db),
+) -> None:
+    """Router-level guard on every assessment router (except the submission
+    router itself): any non-read request against an assessment that is in
+    review / approved / printed gets 409. Reads are untouched.
+
+    Only checks assessments the caller owns -- for anyone else the route's own
+    get_assessment answers 404, so the lock can't be used to probe ownership.
+    """
+    if request.method in _READ_METHODS:
+        return
+    raw_id = request.path_params.get("assessment_id")
+    if raw_id is None:
+        return  # e.g. POST /api/assessments (create)
+    try:
+        assessment_id = int(raw_id)
+    except (TypeError, ValueError):
+        return  # path validation will answer 422
+    from models.assessment import Assessment
+
+    owner_id = db.query(Assessment.user_id).filter(Assessment.id == assessment_id).scalar()
+    if owner_id == user.id and is_locked(db, assessment_id):
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=EDIT_LOCKED_DETAIL)
+
+
 def get_assessment(
     assessment_id: int,
     user: User = Depends(require_author),
@@ -133,9 +174,7 @@ def get_assessment(
 ):
     """404s if the assessment doesn't exist or isn't owned by the current user --
     deliberately the same status for both, so ownership can't be probed.
-
-    Phase B note: write routes will additionally depend on a `require_editable`
-    check (assessment not frozen under review); reads keep using this as-is.
+    Write routes are additionally guarded by enforce_edit_lock (router level).
     """
     from models.assessment import Assessment
 

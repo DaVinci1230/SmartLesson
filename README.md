@@ -114,11 +114,24 @@ Requires `frontend/.env.local` with `NEXT_PUBLIC_API_BASE_URL=http://127.0.0.1:8
 
 Authorization is enforced by router-level `require_roles(...)` dependencies on the backend; the frontend's role guards and navigation only mirror it.
 
+## Exam approval workflow
+
+Faculty → Program Head (of the faculty's program) → QA Officer → Academic Office → Custodian (print). Implemented so far (Phase B): the author side.
+
+- **Readiness** — `GET /api/assessments/{id}/submission-readiness`: course details (code, title, exam term), TOS generated, every TOS slot has a question.
+- **Submit** — `POST /api/assessments/{id}/submit` `{copies_requested, faculty_note?}`: in one transaction, freezes a snapshot of the whole exam into `submission_versions` (SHA-256 `content_hash` of canonical JSON), opens the first review stage (`program_head`, or straight to `qa_officer` with a recorded *skip* when the submitter is a program head), and records the action + an audit entry (no exam content).
+- **Edit lock** — while a submission is in review / approved / printed, every assessment write route answers `409 This assessment is under review and cannot be edited.`; reads and exports keep working.
+- **Withdraw** — `POST /api/assessments/{id}/withdraw`, only while the current stage is still pending (unclaimed). Unlocks editing; the next submit is a new version.
+- **Status** — `GET /api/assessments/{id}/submission`: versions, stages and the full action timeline.
+- **Frozen exports** — `GET /api/assessments/{id}/versions/{n}/tos/export` and `/tqs/export?format=docx|pdf|csv` render from the stored snapshot. Live exports render from a snapshot built on the fly, through the same code (`services/snapshot_export.py`).
+
+`submission_versions` and `review_actions` are immutable at the database level (triggers reject UPDATE/DELETE/TRUNCATE), and an assessment with review history can't be deleted.
+
 ## Repository layout
 
 ```
 api/            FastAPI app: routers, schemas, auth, audit log helper
-alembic/        Database migrations (0001 baseline, 0002 roles/programs/audit)
+alembic/        Database migrations (0001 baseline, 0002 roles/programs/audit, 0003 review workflow)
 scripts/        Operational CLIs (reset_admin, reassign_assessments)
 services/       Business logic (PDF/syllabus extraction, TOS/TQS generation, export)
 core/           Configuration, database engine/startup checks

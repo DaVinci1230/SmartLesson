@@ -4,6 +4,7 @@ from typing import Optional
 from pydantic import BaseModel
 
 from api.schemas import CourseDetails
+from api.submission_schemas import ReviewSummary
 
 
 class AssessmentCreateRequest(CourseDetails):
@@ -23,5 +24,7 @@ class AssessmentResponse(BaseModel):
     status: str
     created_at: datetime
     updated_at: datetime
+    # Latest submission's status (None = never submitted). Filled by the routes.
+    review: Optional[ReviewSummary] = None
 
     model_config = {"from_attributes": True}

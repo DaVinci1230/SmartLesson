@@ -9,12 +9,13 @@ from services.question_type_service import (
     validate_question_type_distribution,
 )
 from api.db_mappers import question_type_cfg_to_response
-from api.deps import get_assessment, get_db, require_author
+from api.deps import enforce_edit_lock, get_assessment, get_db, require_author
 from api.repositories import question_types as question_types_repo
 from api.schemas import QuestionTypeResponse, QuestionTypeUpdateRequest, QuestionTypeUpdateResponse
 
-# Router-level: every route here (current and future) is author-only.
-router = APIRouter(prefix="/api/assessments/{assessment_id}/question-types", tags=["assessment-question-types"], dependencies=[Depends(require_author)])
+# Router-level: every route here (current and future) is author-only, and
+# write routes are refused while the assessment is under review.
+router = APIRouter(prefix="/api/assessments/{assessment_id}/question-types", tags=["assessment-question-types"], dependencies=[Depends(require_author), Depends(enforce_edit_lock)])
 
 
 def _default_response(qt: QuestionType) -> QuestionTypeResponse:

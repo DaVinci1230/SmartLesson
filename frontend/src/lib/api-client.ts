@@ -47,6 +47,8 @@ async function parseErrorDetail(res: Response): Promise<string> {
   try {
     const data = await res.json();
     if (typeof data?.detail === "string") return data.detail;
+    // Structured errors, e.g. submit's 422 {message, checklist}.
+    if (typeof data?.detail?.message === "string") return data.detail.message;
     if (Array.isArray(data?.detail)) {
       // Two shapes show up here: FastAPI's automatic pydantic validation
       // errors ([{ msg, loc, ... }, ...]) and hand-raised HTTPException(detail=[...])
@@ -136,8 +138,19 @@ async function rawFetch(path: string, options: ApiFetchOptions = {}): Promise<Re
     throw new ApiError("http", detail, res.status);
   }
 
+  // Lets passive views (e.g. the submission readiness panel) refresh after any
+  // successful change made elsewhere on the page, without wiring callbacks
+  // through every wizard step.
+  const method = (rest.method || "GET").toUpperCase();
+  if (method !== "GET" && method !== "HEAD" && typeof window !== "undefined") {
+    window.dispatchEvent(new Event(DATA_CHANGED_EVENT));
+  }
+
   return res;
 }
+
+/** Fired on window after every successful non-GET API call. */
+export const DATA_CHANGED_EVENT = "smartlesson:data-changed";
 
 /**
  * Fetch wrapper for the SmartLesson API: resolves against API_BASE_URL,

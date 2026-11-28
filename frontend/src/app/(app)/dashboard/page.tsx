@@ -2,11 +2,14 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { BookOpen, ClipboardList, Plus, Presentation, Trash2 } from "lucide-react";
+import { BookOpen, ClipboardList, Plus, Presentation, Send, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardDescription, CardTitle } from "@/components/ui/card";
 import { ErrorBanner } from "@/components/ui/error-banner";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { Badge } from "@/components/ui/badge";
+import { SubmitDialog } from "@/components/submission/submit-dialog";
+import { canSubmitFrom, reviewSummaryText, reviewTone } from "@/lib/review";
 import { createAssessment, deleteAssessment, listAssessments } from "@/lib/api/assessments";
 import { ApiError } from "@/lib/api-client";
 import { cn } from "@/lib/utils";
@@ -51,6 +54,7 @@ export default function DashboardPage() {
   const [pendingDeleteId, setPendingDeleteId] = useState<number | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState<AssessmentResponse | null>(null);
 
   function loadAssessments() {
     setLoadError(null);
@@ -155,23 +159,42 @@ export default function DashboardPage() {
                       <span>Updated {formatUpdatedAt(a.updated_at)}</span>
                     </div>
                   </div>
-                  <span
-                    className={cn(
-                      "shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold",
-                      STATUS_COLOR[a.status]
-                    )}
-                  >
-                    {STATUS_LABEL[a.status]}
-                  </span>
+                  {a.review ? (
+                    <Badge tone={reviewTone(a.review.status)}>{reviewSummaryText(a.review)}</Badge>
+                  ) : (
+                    <span
+                      className={cn(
+                        "shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold",
+                        STATUS_COLOR[a.status]
+                      )}
+                    >
+                      {STATUS_LABEL[a.status]}
+                    </span>
+                  )}
                   <div className="flex shrink-0 items-center gap-2">
                     <Button
                       type="button"
                       variant="secondary"
                       className="h-9 px-3 text-xs"
-                      onClick={() => router.push(`/wizard/${a.id}/${continueStep(a.status)}`)}
+                      onClick={() =>
+                        router.push(`/wizard/${a.id}/${a.review ? "questions" : continueStep(a.status)}`)
+                      }
                     >
-                      Continue
+                      {a.review && !canSubmitFrom(a.review.status) ? "View" : "Continue"}
                     </Button>
+                    {canSubmitFrom(a.review?.status) && (
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        className="h-9 px-3 text-xs"
+                        onClick={() => setSubmitting(a)}
+                        title="Submit for review"
+                      >
+                        <Send className="h-3.5 w-3.5" aria-hidden="true" />
+                        {a.review ? "Resubmit" : "Submit"}
+                      </Button>
+                    )}
+                    {!a.review && (
                     <button
                       type="button"
                       onClick={() => setPendingDeleteId(a.id)}
@@ -181,6 +204,7 @@ export default function DashboardPage() {
                     >
                       <Trash2 className="h-4 w-4" />
                     </button>
+                    )}
                   </div>
                 </div>
               ))}
@@ -223,6 +247,19 @@ export default function DashboardPage() {
           </Card>
         </div>
       </section>
+
+      {submitting && (
+        <SubmitDialog
+          open
+          assessmentId={submitting.id}
+          title={submitting.course_code || submitting.course_title || undefined}
+          onClose={() => setSubmitting(null)}
+          onSubmitted={() => {
+            setSubmitting(null);
+            loadAssessments();
+          }}
+        />
+      )}
 
       <ConfirmDialog
         open={pendingDeleteId !== null}

@@ -14,6 +14,7 @@ from api.routers import (
     assessment_outcomes,
     assessment_question_types,
     assessment_questions,
+    assessment_submission,
     assessment_syllabus,
     assessment_tos,
     assessment_tqs,
@@ -73,6 +74,8 @@ app.include_router(assessment_tos.router)
 app.include_router(assessment_tqs.router)
 app.include_router(assessment_questions.router)
 app.include_router(assessment_export.router)
+# Submit / withdraw / status -- the only assessment router without the edit lock.
+app.include_router(assessment_submission.router)
 
 
 @app.get("/health", response_model=HealthResponse)

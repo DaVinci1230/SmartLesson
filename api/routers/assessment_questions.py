@@ -3,12 +3,13 @@ from sqlalchemy.orm import Session
 
 from services.tqs_service import generate_question
 from api.db_mappers import question_row_to_response
-from api.deps import get_assessment, get_db, get_gemini_key, require_author
+from api.deps import enforce_edit_lock, get_assessment, get_db, get_gemini_key, require_author
 from api.repositories import questions as questions_repo
 from api.schemas import DeleteResponse, QuestionResponse, QuestionUpdateRequest, UpdateResponse
 
-# Router-level: every route here (current and future) is author-only.
-router = APIRouter(prefix="/api/assessments/{assessment_id}/questions", tags=["assessment-questions"], dependencies=[Depends(require_author)])
+# Router-level: every route here (current and future) is author-only, and
+# write routes are refused while the assessment is under review.
+router = APIRouter(prefix="/api/assessments/{assessment_id}/questions", tags=["assessment-questions"], dependencies=[Depends(require_author), Depends(enforce_edit_lock)])
 
 _LOCKED_FIELDS_MESSAGE = (
     "Bloom level, question type, and points are defined by the TOS. Regenerate the TOS to change them."

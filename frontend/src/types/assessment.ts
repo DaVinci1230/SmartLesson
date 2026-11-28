@@ -1,5 +1,6 @@
 // Mirrors api/db_schemas.py's Assessment* models.
 import type { ExamTerm } from "@/types/syllabus";
+import type { ReviewSummary } from "@/types/submission";
 
 export type AssessmentStatus = "draft" | "tos_generated" | "tqs_generated" | "exported";
 
@@ -16,6 +17,8 @@ export interface AssessmentResponse {
   status: AssessmentStatus;
   created_at: string;
   updated_at: string;
+  /** Latest submission's status; null = never submitted. */
+  review?: ReviewSummary | null;
 }
 
 export interface AssessmentCreateRequest {

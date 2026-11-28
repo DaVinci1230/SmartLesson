@@ -62,6 +62,7 @@ def _reset_test_database() -> None:
         md.drop_all(bind=_test_engine)
     with _test_engine.begin() as conn:
         conn.execute(text("DROP FUNCTION IF EXISTS audit_log_reject_mutation() CASCADE"))
+        conn.execute(text("DROP FUNCTION IF EXISTS reject_mutation() CASCADE"))
         conn.execute(text("DROP SCHEMA IF EXISTS pytest_migrations CASCADE"))
 
 

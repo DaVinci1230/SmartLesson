@@ -28,6 +28,7 @@ const ACTION_FILTERS: { value: string; label: string }[] = [
   { value: "user.deactivated", label: "Users deactivated" },
   { value: "program", label: "Program changes" },
   { value: "assessment", label: "Assessment ownership changes" },
+  { value: "submission", label: "Submissions (submit / withdraw)" },
 ];
 
 export default function AdminAuditLogPage() {
