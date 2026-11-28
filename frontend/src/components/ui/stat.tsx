@@ -23,8 +23,8 @@ export function StatTile({
       <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{label}</p>
       <p
         className={cn(
-          "font-display text-2xl font-semibold tabular-nums",
-          tone === "primary" && "text-primary",
+          "text-3xl font-semibold tabular-nums",
+          tone === "primary" && "text-primary-strong",
           tone === "danger" && "text-danger",
           tone === "success" && "text-success",
           tone === "default" && "text-foreground"

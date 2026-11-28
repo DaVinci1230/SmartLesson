@@ -9,6 +9,7 @@ from . import (  # noqa: F401 -- side effect: registers model classes on Base.me
     question,
     question_type_cfg,
     submission,
+    system_setting,
     tos,
     user,
 )

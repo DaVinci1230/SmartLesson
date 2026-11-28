@@ -9,6 +9,7 @@ from api import printing
 from api.deps import get_db, require_roles
 from api.print_schemas import MarkPrintedRequest, PrintCounts, PrintDetail, PrintQueueItem, PrintTab
 from models.user import User
+from api.settings import export_branding
 from services.snapshot_export import NothingToExport, render_test_paper
 
 require_custodian = require_roles("custodian")
@@ -67,7 +68,7 @@ def test_paper(
     rubrics or sample answers. Audited on every download."""
     version = printing.test_paper_version(db, user, pr_id, format, request=request)
     try:
-        rendered = render_test_paper(version.snapshot, format, version_no=version.version_no)
+        rendered = render_test_paper(version.snapshot, format, version_no=version.version_no, branding=export_branding(db))
     except NothingToExport as e:
         db.rollback()
         raise HTTPException(status_code=409, detail=str(e))

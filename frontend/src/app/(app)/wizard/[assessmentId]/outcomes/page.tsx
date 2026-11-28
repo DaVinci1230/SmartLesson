@@ -196,7 +196,7 @@ export default function OutcomesStepPage() {
         ) : syllabusOutcomes.length === 0 ? (
           <p className="text-sm text-muted-foreground">
             No syllabus uploaded yet — visit the{" "}
-            <Link href={`/wizard/${assessmentId}/course-syllabus`} className="text-primary hover:underline">
+            <Link href={`/wizard/${assessmentId}/course-syllabus`} className="text-primary-strong hover:underline">
               Course/Syllabus step
             </Link>{" "}
             to import outcomes automatically, or add them manually below.
@@ -230,7 +230,7 @@ export default function OutcomesStepPage() {
                         Outcome
                       </label>
                       {row.source && (
-                        <span className="rounded-full bg-primary-muted px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-primary">
+                        <span className="rounded-full bg-primary-muted px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-primary-strong">
                           Imported from syllabus — {row.source}
                         </span>
                       )}

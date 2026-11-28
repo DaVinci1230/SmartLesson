@@ -36,11 +36,11 @@ function Shell({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <div className="min-h-screen">
-      <AppTopbar />
-      <div className="flex">
-        <Sidebar />
-        <main className="mx-auto min-w-0 max-w-5xl flex-1 px-6 py-10">{children}</main>
+    <div className="flex min-h-screen bg-background">
+      <Sidebar />
+      <div className="flex min-w-0 flex-1 flex-col">
+        <AppTopbar />
+        <main className="mx-auto w-full min-w-0 max-w-6xl flex-1 px-6 py-10">{children}</main>
       </div>
     </div>
   );

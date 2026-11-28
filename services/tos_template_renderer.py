@@ -68,16 +68,39 @@ def render_institutional_header(ws, meta):
         bottom=Side(style="thin")
     )
     
-    # ===== ROW 1: TITLE =====
-    ws.merge_cells("A1:O1")
-    title = ws["A1"]
-    title.value = "TABLE OF SPECIFICATIONS (TOS)"
-    title.font = Font(bold=True, size=12)
-    title.alignment = Alignment(horizontal="center", vertical="center")
-    ws.row_dimensions[1].height = 20
-    
-    # ===== ROW 2: BLANK =====
-    ws.row_dimensions[2].height = 5
+    institution = (meta.get("institution_name") or "").strip()
+    college = (meta.get("college_name") or "").strip()
+
+    if institution or college:
+        # ===== ROW 1: INSTITUTION / COLLEGE (Settings -> Branding) =====
+        # Uses the old title row + the old 5pt spacer row, so every row
+        # below (metadata from row 3, table from row 7, data from row 9)
+        # stays exactly where it was.
+        ws.merge_cells("A1:O1")
+        inst = ws["A1"]
+        inst.value = "\n".join(x for x in (institution.upper(), college) if x)
+        inst.font = Font(bold=True, size=12)
+        inst.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
+        ws.row_dimensions[1].height = 34
+
+        # ===== ROW 2: TITLE =====
+        ws.merge_cells("A2:O2")
+        title = ws["A2"]
+        title.value = "TABLE OF SPECIFICATIONS (TOS)"
+        title.font = Font(bold=True, size=11)
+        title.alignment = Alignment(horizontal="center", vertical="center")
+        ws.row_dimensions[2].height = 18
+    else:
+        # ===== ROW 1: TITLE =====
+        ws.merge_cells("A1:O1")
+        title = ws["A1"]
+        title.value = "TABLE OF SPECIFICATIONS (TOS)"
+        title.font = Font(bold=True, size=12)
+        title.alignment = Alignment(horizontal="center", vertical="center")
+        ws.row_dimensions[1].height = 20
+
+        # ===== ROW 2: BLANK =====
+        ws.row_dimensions[2].height = 5
     
     # ===== ROWS 3-7: METADATA (LEFT AND RIGHT) =====
     left_meta = [

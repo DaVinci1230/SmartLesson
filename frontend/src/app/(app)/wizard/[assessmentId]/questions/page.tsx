@@ -241,7 +241,7 @@ export default function QuestionsStepPage() {
             ) : (
               <p className="text-sm text-muted-foreground">
                 Generate a{" "}
-                <Link href={`/wizard/${assessmentId}/tos`} className="text-primary hover:underline">
+                <Link href={`/wizard/${assessmentId}/tos`} className="text-primary-strong hover:underline">
                   TOS
                 </Link>{" "}
                 first — no blueprint to generate from yet.
@@ -251,7 +251,7 @@ export default function QuestionsStepPage() {
 
           {generating && (
             <div className="flex items-center gap-3 rounded-lg border border-border bg-surface p-4">
-              <Sparkles className="h-5 w-5 shrink-0 animate-pulse text-primary" aria-hidden="true" />
+              <Sparkles className="h-5 w-5 shrink-0 animate-pulse text-primary-strong" aria-hidden="true" />
               <p className="text-sm text-foreground">
                 Generating questions… this may take a few minutes. Please don&apos;t close this tab.
               </p>

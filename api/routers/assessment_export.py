@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 
 from api.deps import enforce_edit_lock, get_assessment, get_db, is_locked, require_author
 from api.repositories import assessments as assessments_repo
+from api.settings import export_branding
 from services.exam_snapshot import build_snapshot
 from services.snapshot_export import NothingToExport, render_tqs
 
@@ -37,6 +38,7 @@ def export_tqs(
             build_snapshot(db, assessment), format,
             course_name=course_name, exam_title=exam_title, instructor_name=instructor_name,
             shuffle_choices=shuffle_choices, generate_versions=generate_versions, num_versions=num_versions,
+            branding=export_branding(db),
         )
     except NothingToExport:
         raise HTTPException(status_code=404, detail="No generated questions in this session")

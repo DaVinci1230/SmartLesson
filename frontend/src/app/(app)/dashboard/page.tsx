@@ -25,8 +25,8 @@ const STATUS_LABEL: Record<AssessmentStatus, string> = {
 
 const STATUS_COLOR: Record<AssessmentStatus, string> = {
   draft: "bg-muted text-muted-foreground",
-  tos_generated: "bg-primary-muted text-primary",
-  tqs_generated: "bg-primary-muted text-primary",
+  tos_generated: "bg-primary-muted text-primary-strong",
+  tqs_generated: "bg-primary-muted text-primary-strong",
   exported: "bg-success/10 text-success",
 };
 
@@ -130,7 +130,7 @@ export default function DashboardPage() {
       <section className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2">
-            <ClipboardList className="h-5 w-5 text-primary" aria-hidden="true" />
+            <ClipboardList className="h-5 w-5 text-primary-strong" aria-hidden="true" />
             <h2 className="font-display text-lg font-semibold text-foreground">Assessment Generator</h2>
           </div>
           <Button type="button" variant="primary" onClick={() => void handleNewAssessment()} loading={creating}>

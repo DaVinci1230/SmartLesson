@@ -13,7 +13,7 @@ export function LockBanner({ assessmentId, onQuestionsStep }: { assessmentId: st
 
   return (
     <div className="mb-6 flex flex-wrap items-start gap-3 rounded-lg border border-primary/30 bg-primary-muted p-3.5 text-sm" role="status">
-      <Lock className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+      <Lock className="mt-0.5 h-4 w-4 shrink-0 text-primary-strong" aria-hidden="true" />
       <div className="min-w-0 flex-1 space-y-0.5">
         <p className="font-medium text-foreground">
           {reviewSummaryText(sub)}
@@ -26,7 +26,7 @@ export function LockBanner({ assessmentId, onQuestionsStep }: { assessmentId: st
       {!onQuestionsStep && (
         <Link
           href={`/wizard/${assessmentId}/questions`}
-          className="shrink-0 self-center text-sm font-medium text-primary hover:underline"
+          className="shrink-0 self-center text-sm font-medium text-primary-strong hover:underline"
         >
           View review status
         </Link>

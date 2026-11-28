@@ -48,7 +48,7 @@ export function TempPasswordDialog({
           They&apos;ll be asked to choose their own the first time they sign in.
         </p>
         <div className="flex items-center gap-2 rounded-lg border border-border bg-surface p-3">
-          <KeyRound className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+          <KeyRound className="h-4 w-4 shrink-0 text-primary-strong" aria-hidden="true" />
           <code className="flex-1 select-all break-all font-mono text-base tracking-wide text-foreground">
             {password}
           </code>

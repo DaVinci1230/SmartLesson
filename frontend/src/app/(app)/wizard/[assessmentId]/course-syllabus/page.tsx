@@ -253,14 +253,14 @@ export default function CourseSyllabusStepPage() {
               />
               {uploading ? (
                 <>
-                  <UploadCloud className="h-8 w-8 animate-pulse text-primary" aria-hidden="true" />
+                  <UploadCloud className="h-8 w-8 animate-pulse text-primary-strong" aria-hidden="true" />
                   <p className="text-sm text-muted-foreground">Extracting details…</p>
                 </>
               ) : (
                 <>
                   <UploadCloud className="h-8 w-8 text-muted-foreground" aria-hidden="true" />
                   <p className="text-sm text-foreground">
-                    Drag and drop your syllabus PDF, or <span className="text-primary">click to browse</span>
+                    Drag and drop your syllabus PDF, or <span className="text-primary-strong">click to browse</span>
                   </p>
                   <p className="text-xs text-muted-foreground">PDF only, up to {MAX_SYLLABUS_UPLOAD_MB}MB</p>
                 </>

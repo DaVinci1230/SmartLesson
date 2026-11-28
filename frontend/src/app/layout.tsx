@@ -1,24 +1,30 @@
 import type { Metadata } from "next";
-import { Inter, Sora } from "next/font/google";
+import { Inter, Playfair_Display } from "next/font/google";
+import { BrandingProvider } from "@/lib/branding";
 import "./globals.css";
 
-// Body / UI text — a workhorse grotesk with excellent legibility at small sizes.
+// next/font downloads these at build time and serves them from this app --
+// no runtime requests to a font CDN.
+
+// Body / UI text: clean sans-serif, very legible at small sizes.
 const inter = Inter({
   subsets: ["latin"],
   variable: "--font-sans",
   display: "swap",
 });
 
-// Headings / display text — slightly geometric, gives Angelo a clean SaaS edge.
-const sora = Sora({
+// Headings / brand: bold serif with a true italic (login "Simplified.").
+const playfair = Playfair_Display({
   subsets: ["latin"],
+  weight: ["600", "700"],
+  style: ["normal", "italic"],
   variable: "--font-display",
   display: "swap",
 });
 
 export const metadata: Metadata = {
-  title: "Angelo · SmartLesson",
-  description: "SmartLesson's syllabus-to-exam workflow, streamlined.",
+  title: "SmartLesson AI",
+  description: "Exam preparation, review and printing — in one secure platform.",
 };
 
 export default function RootLayout({
@@ -27,9 +33,9 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={`${inter.variable} ${sora.variable}`}>
+    <html lang="en" className={`${inter.variable} ${playfair.variable}`}>
       <body className="min-h-screen bg-background font-sans text-foreground antialiased">
-        {children}
+        <BrandingProvider>{children}</BrandingProvider>
       </body>
     </html>
   );

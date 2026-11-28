@@ -6,7 +6,18 @@ from fastapi.middleware.cors import CORSMiddleware
 from core.config import FRONTEND_ORIGIN
 from core.database import init_db
 from services.ai_provider import get_provider_status
-from api.routers import admin_audit, admin_programs, admin_reviews, admin_users, auth, notifications, print_queue, reviews
+from api.routers import (
+    admin_audit,
+    admin_programs,
+    admin_reviews,
+    admin_settings,
+    admin_users,
+    auth,
+    branding,
+    notifications,
+    print_queue,
+    reviews,
+)
 from api.routers import (
     assessment_bloom,
     assessment_course,
@@ -56,12 +67,16 @@ app.add_middleware(
 
 app.include_router(auth.router)
 
+# PUBLIC (no auth): institution/college names + logo for the login page. Nothing else.
+app.include_router(branding.router)
+
 # Admin-only (router-level require_admin). Accounts, programs, audit log --
 # never exam content.
 app.include_router(admin_users.router)
 app.include_router(admin_programs.router)
 app.include_router(admin_audit.router)
 app.include_router(admin_reviews.router)
+app.include_router(admin_settings.router)
 
 # Reviewer queues/actions: program_head, qa_officer, academic_office.
 app.include_router(reviews.router)

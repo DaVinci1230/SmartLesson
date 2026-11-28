@@ -16,7 +16,7 @@ function Stat({ label, value, href }: { label: string; value: number; href?: str
   const body = (
     <Card className="space-y-1 p-5">
       <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{label}</p>
-      <p className="font-display text-2xl font-semibold tabular-nums text-foreground">{value}</p>
+      <p className="text-3xl font-semibold tabular-nums text-foreground">{value}</p>
     </Card>
   );
   return href ? (
@@ -64,7 +64,7 @@ export default function AdminOverviewPage() {
         <>
           {summary.programs_without_head.length > 0 && (
             <div className="flex items-start gap-3 rounded-lg border border-primary/30 bg-primary-muted p-3.5 text-sm">
-              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-primary-strong" aria-hidden="true" />
               <p className="text-foreground/90">
                 No active program head for: <span className="font-medium">{summary.programs_without_head.join(", ")}</span>.
                 Submissions from those programs will have no one to review them at the first stage.
@@ -115,14 +115,14 @@ export default function AdminOverviewPage() {
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <p className="text-xs uppercase tracking-wide text-muted-foreground">Active</p>
-                  <p className="font-display text-2xl font-semibold tabular-nums text-foreground">{summary.programs_active}</p>
+                  <p className="text-3xl font-semibold tabular-nums text-foreground">{summary.programs_active}</p>
                 </div>
                 <div>
                   <p className="text-xs uppercase tracking-wide text-muted-foreground">Inactive</p>
-                  <p className="font-display text-2xl font-semibold tabular-nums text-foreground">{summary.programs_inactive}</p>
+                  <p className="text-3xl font-semibold tabular-nums text-foreground">{summary.programs_inactive}</p>
                 </div>
               </div>
-              <Link href="/admin/programs" className="inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline">
+              <Link href="/admin/programs" className="inline-flex items-center gap-1 text-sm font-medium text-primary-strong hover:underline">
                 Manage programs <ArrowRight className="h-3.5 w-3.5" />
               </Link>
             </Card>
@@ -134,7 +134,7 @@ export default function AdminOverviewPage() {
         <section className="space-y-3">
           <div className="flex items-center justify-between">
             <h2 className="font-display text-lg font-semibold text-foreground">Recent activity</h2>
-            <Link href="/admin/audit-log" className="inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline">
+            <Link href="/admin/audit-log" className="inline-flex items-center gap-1 text-sm font-medium text-primary-strong hover:underline">
               Full audit log <ArrowRight className="h-3.5 w-3.5" />
             </Link>
           </div>

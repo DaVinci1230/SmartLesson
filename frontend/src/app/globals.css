@@ -3,39 +3,59 @@
 @tailwind utilities;
 
 /*
- * Angelo — SmartLesson's visual identity.
- * Dark, warm-neutral surfaces with a single amber/gold accent used
- * sparingly for primary actions, focus states, and highlights.
+ * SmartLesson AI — institutional theme: navy + gold on an off-white page.
  *
- * Values are HSL channel triples (no `hsl()` wrapper) so tailwind.config.ts
- * can compose them with an alpha channel per-utility, e.g. bg-primary/10.
+ * Every color in the app comes from these tokens (HSL channel triples, no
+ * hsl() wrapper, so tailwind.config.ts can add alpha per utility, e.g.
+ * bg-primary/10). Change the palette here and nowhere else.
+ *
+ * Contrast (WCAG AA, checked): foreground/background 16.2:1;
+ * muted-foreground on background/white/muted >= 6.0:1; navy-foreground on
+ * navy 16.2:1; navy-muted on navy 9.0:1; primary-foreground (navy) on primary
+ * (gold) 7.8:1; primary-strong (dark gold, for small text) on background
+ * 5.8:1 and on primary-muted 5.3:1; success/danger/warning on white >= 5.8:1
+ * and on their own 12% tints >= 4.9:1; white on success/danger >= 6.5:1.
  */
 :root {
-  --background: 30 8% 6%;
-  --foreground: 40 20% 96%;
+  /* Page + text */
+  --background: 40 33% 97%; /* off-white content area */
+  --foreground: 222 47% 13%; /* near-navy body text */
 
-  --surface: 30 8% 9%;
-  --surface-hover: 30 8% 12%;
-  --elevated: 30 9% 13%;
+  /* Panels */
+  --elevated: 0 0% 100%; /* cards, dialogs, tables */
+  --surface: 40 25% 98%; /* inputs, table headers */
+  --surface-hover: 40 22% 93%;
 
-  --border: 30 8% 18%;
-  --border-strong: 30 8% 26%;
+  --border: 220 14% 86%;
+  --border-strong: 220 12% 70%;
 
-  --muted: 30 8% 16%;
-  --muted-foreground: 30 8% 63%;
+  --muted: 220 16% 93%;
+  --muted-foreground: 220 12% 36%;
 
-  --primary: 38 92% 50%;
-  --primary-hover: 38 95% 56%;
-  --primary-foreground: 26 30% 11%;
-  --primary-muted: 38 60% 16%;
+  /* Institutional navy: sidebar, login brand panel */
+  --navy: 222 58% 16%;
+  --navy-hover: 222 45% 23%;
+  --navy-foreground: 0 0% 100%;
+  --navy-muted: 219 30% 78%; /* secondary text on navy */
 
-  --success: 142 71% 45%;
-  --danger: 0 72% 51%;
-  --warning: 27 96% 53%;
+  /* Gold: primary buttons/accents (navy text on it) */
+  --primary: 43 74% 52%;
+  --primary-hover: 43 80% 58%;
+  --primary-foreground: 222 58% 16%;
+  --primary-muted: 43 70% 90%;
+  --primary-strong: 40 80% 28%; /* dark gold: small text/links on light backgrounds */
 
-  --ring: 38 92% 50%;
+  /* Status */
+  --success: 145 63% 26%;
+  --success-foreground: 0 0% 100%;
+  --danger: 0 70% 40%;
+  --danger-foreground: 0 0% 100%;
+  --warning: 30 90% 32%;
 
-  --radius: 0.75rem;
+  --overlay: 222 58% 8%; /* modal backdrop */
+  --ring: 40 80% 28%;
+
+  --radius: 0.6rem;
 }
 
 * {
@@ -53,7 +73,7 @@ body {
   color: hsl(var(--foreground));
 }
 
-/* Dark, minimal scrollbar to match the surface it sits on. */
+/* Minimal scrollbar to match the surface it sits on. */
 ::-webkit-scrollbar {
   width: 10px;
   height: 10px;
@@ -73,5 +93,13 @@ body {
 @layer utilities {
   .text-balance {
     text-wrap: balance;
+  }
+  /* Subtle grid for navy brand panels (login). Token-based, no fixed colors. */
+  .bg-grid-navy {
+    background-color: hsl(var(--navy));
+    background-image:
+      linear-gradient(hsl(var(--navy-foreground) / 0.05) 1px, transparent 1px),
+      linear-gradient(90deg, hsl(var(--navy-foreground) / 0.05) 1px, transparent 1px);
+    background-size: 32px 32px;
   }
 }

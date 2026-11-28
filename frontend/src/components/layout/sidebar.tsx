@@ -13,6 +13,7 @@ import {
   LayoutDashboard,
   Presentation,
   Printer,
+  Settings,
   ScrollText,
   Users,
 } from "lucide-react";
@@ -22,6 +23,8 @@ import { getReviewCounts } from "@/lib/api/reviews";
 import { getPrintCounts } from "@/lib/api/print-queue";
 import { DATA_CHANGED_EVENT } from "@/lib/api-client";
 import { ACTIVE_REVIEWER_ROLES } from "@/lib/roles";
+import { BrandLockup } from "@/components/brand/logo";
+import { useBranding } from "@/lib/branding";
 import type { Role } from "@/types/auth";
 
 interface NavItem {
@@ -59,6 +62,7 @@ const ADMIN_NAV: NavItem[] = [
   { label: "Programs", href: "/admin/programs", icon: GraduationCap },
   { label: "Review Claims", href: "/admin/claims", icon: Hand },
   { label: "Audit Log", href: "/admin/audit-log", icon: ScrollText },
+  { label: "Settings · Branding", href: "/admin/settings/branding", icon: Settings },
 ];
 
 /** Only what the role may access — mirrors the route guards in each area's layout. */
@@ -101,13 +105,20 @@ function useWaitingCount(kind: "review" | "print" | null): number | null {
 export function Sidebar() {
   const pathname = usePathname();
   const user = useCurrentUser();
+  const { branding } = useBranding();
   const waiting = useWaitingCount(
     ACTIVE_REVIEWER_ROLES.includes(user.role) ? "review" : user.role === "custodian" ? "print" : null
   );
 
   return (
-    <aside className="sticky top-16 h-[calc(100vh-4rem)] w-60 shrink-0 border-r border-border bg-surface">
-      <nav aria-label="Main" className="flex h-full flex-col gap-1 p-4">
+    // Outer column stretches to the full page height (navy all the way down);
+    // the inner panel stays pinned while the content scrolls.
+    <div className="w-64 shrink-0 bg-navy">
+    <aside className="sticky top-0 flex h-screen flex-col text-navy-foreground">
+      <div className="border-b border-navy-foreground/10 px-5 py-5">
+        <BrandLockup logoUrl={branding.logo_url} institutionName={branding.institution_name} />
+      </div>
+      <nav aria-label="Main" className="flex flex-1 flex-col gap-1 overflow-y-auto p-4">
         {navFor(user.role).map((item) => {
           const target = item.matchPrefix ?? item.href;
           const isActive = item.exact ? pathname === target : pathname?.startsWith(target) ?? false;
@@ -118,14 +129,14 @@ export function Sidebar() {
               <span
                 key={item.href}
                 aria-disabled="true"
-                className="flex cursor-not-allowed items-center justify-between gap-2 rounded-lg px-3 py-2.5 text-sm font-medium text-muted-foreground opacity-60"
+                className="flex cursor-not-allowed items-center justify-between gap-2 whitespace-nowrap rounded-lg px-3 py-2.5 text-sm font-medium text-navy-muted opacity-70"
               >
                 <span className="flex items-center gap-2.5">
                   <Icon className="h-4 w-4" aria-hidden="true" />
                   {item.label}
                 </span>
-                <span className="rounded-full border border-border bg-surface-hover px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
-                  Coming Soon
+                <span className="shrink-0 rounded-full border border-navy-foreground/20 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-navy-muted">
+                  Soon
                 </span>
               </span>
             );
@@ -139,7 +150,7 @@ export function Sidebar() {
                 "flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors",
                 isActive
                   ? "bg-primary text-primary-foreground"
-                  : "text-muted-foreground hover:bg-surface-hover hover:text-foreground"
+                  : "text-navy-muted hover:bg-navy-hover hover:text-navy-foreground"
               )}
             >
               <Icon className="h-4 w-4" aria-hidden="true" />
@@ -148,7 +159,7 @@ export function Sidebar() {
                 <span
                   className={cn(
                     "rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums",
-                    isActive ? "bg-primary-foreground/20 text-primary-foreground" : "bg-primary-muted text-primary"
+                    isActive ? "bg-navy text-navy-foreground" : "bg-primary text-primary-foreground"
                   )}
                   aria-label={`${waiting} waiting`}
                 >
@@ -159,6 +170,10 @@ export function Sidebar() {
           );
         })}
       </nav>
+      <p className="border-t border-navy-foreground/10 px-5 py-4 text-[11px] uppercase tracking-[0.14em] text-navy-muted">
+        {branding.college_name}
+      </p>
     </aside>
+    </div>
   );
 }

@@ -75,7 +75,7 @@ function ReviewQueue() {
             >
               {t.label}
               {n !== undefined && n > 0 && (
-                <span className="rounded-full bg-primary-muted px-2 py-0.5 text-xs font-semibold text-primary">{n}</span>
+                <span className="rounded-full bg-primary-muted px-2 py-0.5 text-xs font-semibold text-primary-strong">{n}</span>
               )}
             </button>
           );
@@ -108,7 +108,7 @@ function ReviewQueue() {
               {items.map((i) => (
                 <tr key={i.stage_id} className="transition-colors hover:bg-surface-hover">
                   <td className="px-4 py-3">
-                    <Link href={`/reviews/${i.stage_id}`} className="font-medium text-foreground hover:text-primary hover:underline">
+                    <Link href={`/reviews/${i.stage_id}`} className="font-medium text-foreground hover:text-primary-strong hover:underline">
                       {i.course_code || "Untitled"}
                       {i.course_title ? ` — ${i.course_title}` : ""}
                     </Link>

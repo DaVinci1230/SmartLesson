@@ -169,7 +169,7 @@ function ReviewScreen({ stageId }: { stageId: string }) {
           <dl className="grid grid-cols-2 gap-4 text-sm sm:grid-cols-3">
             <div>
               <dt className="text-xs uppercase tracking-wide text-muted-foreground">Copies requested</dt>
-              <dd className="font-display text-xl font-semibold tabular-nums text-foreground">{item.copies_requested}</dd>
+              <dd className="text-2xl font-semibold tabular-nums text-foreground">{item.copies_requested}</dd>
             </div>
             <div>
               <dt className="text-xs uppercase tracking-wide text-muted-foreground">Version</dt>

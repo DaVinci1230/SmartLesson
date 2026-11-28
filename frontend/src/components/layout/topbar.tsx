@@ -4,18 +4,19 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { KeyRound, LogOut } from "lucide-react";
-import { Logo } from "@/components/brand/logo";
 import { Button } from "@/components/ui/button";
 import { clearToken } from "@/lib/auth";
 import { logout } from "@/lib/api/auth";
 import { useCurrentUser } from "@/lib/session";
 import { ROLE_LABEL } from "@/lib/roles";
+import { useBranding } from "@/lib/branding";
 import { NotificationBell } from "@/components/layout/notification-bell";
 
 /** Shared header for every authenticated route: who's signed in, and as what. */
 export function AppTopbar() {
   const router = useRouter();
   const user = useCurrentUser();
+  const { branding } = useBranding();
   const [loggingOut, setLoggingOut] = useState(false);
 
   async function handleLogout() {
@@ -32,10 +33,10 @@ export function AppTopbar() {
   }
 
   return (
-    <header className="border-b border-border">
-      <div className="mx-auto flex h-16 max-w-5xl items-center justify-between gap-4 px-6">
-        <Logo />
-        <div className="flex items-center gap-2">
+    <header className="sticky top-0 z-30 border-b border-border bg-elevated/95 backdrop-blur">
+      <div className="flex h-16 items-center justify-between gap-4 px-6">
+        <p className="hidden truncate font-display text-sm font-semibold text-foreground md:block">{branding.institution_name}</p>
+        <div className="ml-auto flex items-center gap-2">
           <div className="hidden text-right sm:block">
             <p className="text-sm font-medium leading-tight text-foreground">{user.full_name}</p>
             <p className="text-xs leading-tight text-muted-foreground">

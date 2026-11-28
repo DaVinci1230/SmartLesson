@@ -3,6 +3,7 @@ from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 
 from core.config import MAX_TOS_UPLOAD_MB
+from api.settings import export_branding
 from services.question_type_service import QuestionType, normalize_question_type
 from services.tos_file_parser import parse_tos_file, validate_tos_for_tqs_generation
 from services.tos_service import generate_tos
@@ -200,7 +201,7 @@ def validate(body: TOSValidateRequest, assessment=Depends(get_assessment), db: S
 def export_tos(assessment=Depends(get_assessment), db: Session = Depends(get_db)):
     """Live export via the shared snapshot renderer (services/snapshot_export.py)."""
     try:
-        rendered = render_tos(build_snapshot(db, assessment))
+        rendered = render_tos(build_snapshot(db, assessment), branding=export_branding(db))
     except NothingToExport:
         raise HTTPException(status_code=409, detail="No TOS has been generated yet")
     return StreamingResponse(

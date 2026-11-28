@@ -96,9 +96,9 @@ const ICON: Record<StepState, React.ReactNode> = {
 };
 
 const DOT: Record<StepState, string> = {
-  done: "border-success bg-success text-white",
-  current: "border-primary bg-primary-muted text-primary",
-  denied: "border-danger bg-danger text-white",
+  done: "border-success bg-success text-success-foreground",
+  current: "border-primary bg-primary-muted text-primary-strong",
+  denied: "border-danger bg-danger text-danger-foreground",
   skipped: "border-border-strong bg-surface text-muted-foreground",
   upcoming: "border-border bg-surface text-muted-foreground",
   withdrawn: "border-border-strong bg-muted text-muted-foreground",
@@ -128,7 +128,7 @@ export function ReviewTracker({ detail, version }: { detail: SubmissionDetail; v
             <p
               className={cn(
                 "text-xs",
-                s.state === "current" ? "font-semibold text-primary" : s.state === "denied" ? "text-danger" : "text-muted-foreground"
+                s.state === "current" ? "font-semibold text-primary-strong" : s.state === "denied" ? "text-danger" : "text-muted-foreground"
               )}
             >
               {s.caption}

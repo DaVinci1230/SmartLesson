@@ -140,7 +140,7 @@ export default function PrintJobPage() {
         <Card className="space-y-4 lg:col-span-2">
           <dl className="grid grid-cols-2 gap-4 sm:grid-cols-3">
             <Row label="Copies to print">
-              <span className="font-display text-3xl font-semibold tabular-nums">{j.copies}</span>
+              <span className="text-3xl font-semibold tabular-nums">{j.copies}</span>
             </Row>
             <Row label="Approved">{formatDateTime(j.approved_at)}</Row>
             <Row label="Version">v{j.version_no}</Row>
@@ -155,7 +155,7 @@ export default function PrintJobPage() {
         </Card>
         <Card className="space-y-3">
           <div className="flex items-center gap-2">
-            <ShieldCheck className="h-4 w-4 text-primary" aria-hidden="true" />
+            <ShieldCheck className="h-4 w-4 text-primary-strong" aria-hidden="true" />
             <p className="text-sm font-medium text-foreground">Test paper</p>
           </div>
           <p className="text-xs text-muted-foreground">

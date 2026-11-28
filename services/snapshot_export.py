@@ -99,7 +99,12 @@ def render_tqs(
     generate_versions: bool = False,
     num_versions: int = 2,
     version_no: Optional[int] = None,
+    branding: Optional[dict] = None,
 ) -> RenderedFile:
+    """branding: {institution_name, college_name} for the document header
+    (from Settings -> Branding; not part of the frozen snapshot)."""
+    inst = (branding or {}).get("institution_name")
+    college = (branding or {}).get("college_name")
     questions = tqs_questions(snapshot)
     if not questions:
         raise NothingToExport("No generated questions to export")
@@ -110,6 +115,7 @@ def render_tqs(
             questions, course_name=course_name, exam_title=exam_title, exam_term=exam_term,
             instructor_name=instructor_name, shuffle_choices=shuffle_choices,
             generate_versions=generate_versions, num_versions=num_versions,
+            institution_name=inst, college_name=college,
         )
     elif format == "pdf":
         buf = tqs_export_service.export_to_pdf(
@@ -120,6 +126,7 @@ def render_tqs(
             instructor_name=escape_text_for_pdf(instructor_name),
             shuffle_choices=shuffle_choices,
             generate_versions=generate_versions, num_versions=num_versions,
+            institution_name=inst, college_name=college,
         )
     else:  # csv
         sanitized = sanitize_csv_buffer(tqs_export_service.export_to_csv(questions))
@@ -129,7 +136,7 @@ def render_tqs(
     return RenderedFile(buf, f"TQS_{course_code}_{exam_term}{_suffix(version_no)}.{format}", CONTENT_TYPES[format])
 
 
-def render_tos(snapshot: dict, *, version_no: Optional[int] = None) -> RenderedFile:
+def render_tos(snapshot: dict, *, version_no: Optional[int] = None, branding: Optional[dict] = None) -> RenderedFile:
     slots = snapshot["tos_slots"]
     if not slots:
         raise NothingToExport("No TOS has been generated yet")
@@ -163,6 +170,8 @@ def render_tos(snapshot: dict, *, version_no: Optional[int] = None) -> RenderedF
         "course": "",
         "exam_date": "",
         "course_content": "",
+        "institution_name": (branding or {}).get("institution_name"),
+        "college_name": (branding or {}).get("college_name"),
     }
     excel = export_tos_fixed_template(
         meta, outcomes_for_export, tos_items_matrix, len(assigned), sum(a["points"] for a in assigned),
@@ -172,7 +181,9 @@ def render_tos(snapshot: dict, *, version_no: Optional[int] = None) -> RenderedF
     return RenderedFile(excel, f"TOS_{course_code}_{_exam_term(snapshot)}{_suffix(version_no)}.xlsx", CONTENT_TYPES["xlsx"])
 
 
-def render_test_paper(snapshot: dict, format: Literal["docx", "pdf"], *, version_no: Optional[int] = None) -> RenderedFile:
+def render_test_paper(
+    snapshot: dict, format: Literal["docx", "pdf"], *, version_no: Optional[int] = None, branding: Optional[dict] = None
+) -> RenderedFile:
     """The printable test paper for the custodian: questions and choices only.
     Never contains an answer key, correct answers, rubrics or sample answers --
     the answer fields are blanked out of the data AND the answer-key section is
@@ -189,6 +200,7 @@ def render_test_paper(snapshot: dict, format: Literal["docx", "pdf"], *, version
         buf = tqs_export_service.export_to_docx(
             questions, course_name=course.get("course_title") or None, exam_term=exam_term,
             instructor_name=course.get("instructor") or "", include_answer_key=False,
+            institution_name=(branding or {}).get("institution_name"), college_name=(branding or {}).get("college_name"),
         )
     else:
         buf = tqs_export_service.export_to_pdf(
@@ -197,6 +209,7 @@ def render_test_paper(snapshot: dict, format: Literal["docx", "pdf"], *, version
             exam_term=exam_term,
             instructor_name=escape_text_for_pdf(course.get("instructor") or ""),
             include_answer_key=False,
+            institution_name=(branding or {}).get("institution_name"), college_name=(branding or {}).get("college_name"),
         )
     code = course.get("course_code") or "Exam"
     return RenderedFile(buf, f"TestPaper_{code}_{exam_term}{_suffix(version_no)}.{format}", CONTENT_TYPES[format])

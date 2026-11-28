@@ -4,7 +4,8 @@ import { FormEvent, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Loader2, ShieldCheck } from "lucide-react";
-import { Logo } from "@/components/brand/logo";
+import { InstitutionLogo } from "@/components/brand/logo";
+import { PRODUCT_NAME, useBranding } from "@/lib/branding";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ErrorBanner } from "@/components/ui/error-banner";
@@ -22,6 +23,7 @@ const MIN_LENGTH = 10; // mirrors core/config.PASSWORD_MIN_LENGTH
  */
 export default function ChangePasswordPage() {
   const router = useRouter();
+  const { branding } = useBranding();
   const [user, setUser] = useState<SessionInfo | null>(null);
   const [current, setCurrent] = useState("");
   const [next, setNext] = useState("");
@@ -80,14 +82,18 @@ export default function ChangePasswordPage() {
   return (
     <main className="flex min-h-screen items-center justify-center px-4">
       <div className="w-full max-w-sm animate-fade-in-up">
-        <div className="mb-8 flex justify-center">
-          <Logo withTagline />
+        <div className="mb-8 flex flex-col items-center gap-3 text-center">
+          <InstitutionLogo logoUrl={branding.logo_url} className="h-16 w-16" />
+          <div>
+            <p className="font-display text-lg font-bold text-foreground">{PRODUCT_NAME}</p>
+            <p className="text-xs text-muted-foreground">{branding.institution_name}</p>
+          </div>
         </div>
 
-        <div className="rounded-2xl border border-border bg-surface p-8 shadow-card">
+        <div className="rounded-2xl border border-border bg-elevated p-8 shadow-card">
           <div className="mb-6 space-y-1.5">
             <div className="flex items-center gap-2">
-              <ShieldCheck className="h-5 w-5 text-primary" aria-hidden="true" />
+              <ShieldCheck className="h-5 w-5 text-primary-strong" aria-hidden="true" />
               <h1 className="font-display text-xl font-semibold tracking-tight text-foreground">
                 {forced ? "Set a new password" : "Change password"}
               </h1>

@@ -16,6 +16,7 @@ from api.deps import get_assessment, get_db, require_author
 from api.submission_schemas import ReadinessResponse, SubmissionDetail, SubmitRequest, WithdrawRequest
 from models.submission import LOCKED_STATUSES
 from models.user import User
+from api.settings import export_branding
 from services.snapshot_export import NothingToExport, RenderedFile, render_tos, render_tqs
 
 router = APIRouter(
@@ -91,7 +92,7 @@ def export_version_tos(version_no: int, assessment=Depends(get_assessment), db: 
     """The TOS exactly as submitted in that version (from the frozen snapshot)."""
     version = _version_or_404(db, assessment.id, version_no)
     try:
-        return _file(render_tos(version.snapshot, version_no=version.version_no))
+        return _file(render_tos(version.snapshot, version_no=version.version_no, branding=export_branding(db)))
     except NothingToExport as e:
         raise HTTPException(status_code=409, detail=str(e))
 
@@ -106,6 +107,6 @@ def export_version_tqs(
     """The question set exactly as submitted in that version (from the frozen snapshot)."""
     version = _version_or_404(db, assessment.id, version_no)
     try:
-        return _file(render_tqs(version.snapshot, format, version_no=version.version_no))
+        return _file(render_tqs(version.snapshot, format, version_no=version.version_no, branding=export_branding(db)))
     except NothingToExport as e:
         raise HTTPException(status_code=409, detail=str(e))

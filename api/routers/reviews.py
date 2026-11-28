@@ -11,6 +11,7 @@ from api.deps import get_db, require_roles
 from api.review_schemas import ApproveRequest, DenyRequest, ReviewCounts, ReviewDetail, ReviewQueueItem, ReviewTab
 from models.submission import REVIEWER_STAGE_BY_ROLE
 from models.user import User
+from api.settings import export_branding
 from services.snapshot_export import NothingToExport, RenderedFile, render_tos, render_tqs
 
 require_reviewer = require_roles(*REVIEWER_STAGE_BY_ROLE)
@@ -47,7 +48,7 @@ def review_detail(stage_id: int, user: User = Depends(require_reviewer), db: Ses
 def review_tos_export(stage_id: int, user: User = Depends(require_reviewer), db: Session = Depends(get_db)):
     version = reviews.snapshot_for(db, user, stage_id)
     try:
-        return _file(render_tos(version.snapshot, version_no=version.version_no))
+        return _file(render_tos(version.snapshot, version_no=version.version_no, branding=export_branding(db)))
     except NothingToExport as e:
         raise HTTPException(status_code=409, detail=str(e))
 
@@ -61,7 +62,7 @@ def review_tqs_export(
 ):
     version = reviews.snapshot_for(db, user, stage_id)
     try:
-        return _file(render_tqs(version.snapshot, format, version_no=version.version_no))
+        return _file(render_tqs(version.snapshot, format, version_no=version.version_no, branding=export_branding(db)))
     except NothingToExport as e:
         raise HTTPException(status_code=409, detail=str(e))
 

@@ -95,7 +95,7 @@ export default function PrintQueuePage() {
               {items.map((j) => (
                 <tr key={j.print_request_id} className="transition-colors hover:bg-surface-hover">
                   <td className="px-4 py-3">
-                    <Link href={`/print-queue/${j.print_request_id}`} className="font-medium text-foreground hover:text-primary hover:underline">
+                    <Link href={`/print-queue/${j.print_request_id}`} className="font-medium text-foreground hover:text-primary-strong hover:underline">
                       {j.course_code || "Untitled"}
                       {j.course_title ? ` — ${j.course_title}` : ""}
                     </Link>

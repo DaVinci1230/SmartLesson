@@ -146,7 +146,7 @@ export default function TosStepPage() {
             ) : (
               <p className="text-sm text-muted-foreground">
                 Set up your{" "}
-                <Link href={`/wizard/${assessmentId}/question-types`} className="text-primary hover:underline">
+                <Link href={`/wizard/${assessmentId}/question-types`} className="text-primary-strong hover:underline">
                   question types
                 </Link>{" "}
                 first — no items are configured yet.

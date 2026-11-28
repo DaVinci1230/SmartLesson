@@ -1,4 +1,4 @@
-# SmartLesson
+# SmartLesson AI
 
 An AI-assisted syllabus-to-exam workflow: upload a course syllabus (or enter details manually), define learning outcomes, weight them against Bloom's Taxonomy, and generate a Table of Specifications (TOS) and a full Test Question Set (TQS) via Google Gemini — with DOCX/PDF/CSV export.
 
@@ -103,6 +103,13 @@ npm run dev
 
 Requires `frontend/.env.local` with `NEXT_PUBLIC_API_BASE_URL=http://127.0.0.1:8000` (see `frontend/.env.example`). Open `http://localhost:3000` — it redirects to `/login`.
 
+## Branding and theme
+
+- **Theme:** institutional navy + gold, defined once as CSS variables in `frontend/src/app/globals.css` and mapped in `tailwind.config.ts` (no hard-coded colors in components). All text/background pairs meet WCAG AA (ratios are listed beside the tokens). Fonts: Playfair Display (headings) and Inter (body) via `next/font`, bundled at build time.
+- **Configurable branding** (`system_settings`, migration 0006): institution name, college name, logo. Admins edit them in **Settings → Branding** (live login-page preview; every change audited). The logo (PNG/JPG/SVG, ≤ 500 KB) is stored in the database so `pg_dump` backups include it; SVGs with scripts, event handlers, external links or DOCTYPE/ENTITY declarations are rejected.
+- **Public:** `GET /api/branding` (institution_name, college_name, logo_url) and the logo image itself — nothing else is reachable without signing in.
+- The names appear on the login page, sidebar/topbar, footer, and at the top of exported TOS (row 1, title in row 2 — data rows unchanged) and question papers.
+
 ## Roles
 
 | Role | Lands on | Can access |
@@ -144,7 +151,7 @@ Faculty → Program Head (of the faculty's program) → QA Officer → Academic 
 
 ```
 api/            FastAPI app: routers, schemas, auth, audit log helper
-alembic/        Database migrations (0001 baseline, 0002 roles/programs/audit, 0003 review workflow, 0004 review stages/print requests, 0005 notifications)
+alembic/        Database migrations (0001 baseline, 0002 roles/programs/audit, 0003 review workflow, 0004 review stages/print requests, 0005 notifications, 0006 system settings)
 scripts/        Operational CLIs (reset_admin, reassign_assessments)
 services/       Business logic (PDF/syllabus extraction, TOS/TQS generation, export)
 core/           Configuration, database engine/startup checks

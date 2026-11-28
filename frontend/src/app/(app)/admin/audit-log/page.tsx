@@ -31,6 +31,7 @@ const ACTION_FILTERS: { value: string; label: string }[] = [
   { value: "submission", label: "Submissions (submit / withdraw)" },
   { value: "review", label: "Review actions (claim / approve / deny)" },
   { value: "print", label: "Printing (claim / test paper download / printed)" },
+  { value: "settings", label: "Settings (branding / logo)" },
 ];
 
 export default function AdminAuditLogPage() {

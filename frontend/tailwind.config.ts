@@ -1,7 +1,7 @@
 import type { Config } from "tailwindcss";
 
 /**
- * Angelo design tokens.
+ * SmartLesson AI design tokens (institutional navy + gold).
  *
  * Colors are defined as HSL channel triples in CSS variables (see
  * globals.css) and consumed here via `hsl(var(--token) / <alpha-value>)`.
@@ -33,22 +33,39 @@ const config: Config = {
         muted: "hsl(var(--muted) / <alpha-value>)",
         "muted-foreground": "hsl(var(--muted-foreground) / <alpha-value>)",
 
+        navy: {
+          DEFAULT: "hsl(var(--navy) / <alpha-value>)",
+          hover: "hsl(var(--navy-hover) / <alpha-value>)",
+          foreground: "hsl(var(--navy-foreground) / <alpha-value>)",
+          muted: "hsl(var(--navy-muted) / <alpha-value>)",
+        },
+
         primary: {
           DEFAULT: "hsl(var(--primary) / <alpha-value>)",
           hover: "hsl(var(--primary-hover) / <alpha-value>)",
           foreground: "hsl(var(--primary-foreground) / <alpha-value>)",
           muted: "hsl(var(--primary-muted) / <alpha-value>)",
+          // Gold is too light for small text on light backgrounds: use text-primary-strong.
+          strong: "hsl(var(--primary-strong) / <alpha-value>)",
         },
 
-        success: "hsl(var(--success) / <alpha-value>)",
-        danger: "hsl(var(--danger) / <alpha-value>)",
+        success: {
+          DEFAULT: "hsl(var(--success) / <alpha-value>)",
+          foreground: "hsl(var(--success-foreground) / <alpha-value>)",
+        },
+        danger: {
+          DEFAULT: "hsl(var(--danger) / <alpha-value>)",
+          foreground: "hsl(var(--danger-foreground) / <alpha-value>)",
+        },
         warning: "hsl(var(--warning) / <alpha-value>)",
+        overlay: "hsl(var(--overlay) / <alpha-value>)",
 
         ring: "hsl(var(--ring) / <alpha-value>)",
       },
       fontFamily: {
         sans: ["var(--font-sans)", "system-ui", "sans-serif"],
-        display: ["var(--font-display)", "var(--font-sans)", "system-ui", "sans-serif"],
+        // Bold serif for headings and brand text.
+        display: ["var(--font-display)", "Georgia", "serif"],
       },
       borderRadius: {
         lg: "var(--radius)",
@@ -56,13 +73,16 @@ const config: Config = {
         "2xl": "calc(var(--radius) + 10px)",
       },
       boxShadow: {
-        glow: "0 0 0 1px hsl(var(--primary) / 0.15), 0 8px 30px -8px hsl(var(--primary) / 0.35)",
-        card: "0 1px 0 0 hsl(var(--border) / 0.6), 0 20px 40px -24px hsl(0 0% 0% / 0.6)",
+        glow: "0 1px 2px hsl(var(--navy) / 0.12), 0 6px 16px -8px hsl(var(--primary) / 0.55)",
+        card: "0 1px 2px hsl(var(--navy) / 0.06), 0 10px 28px -16px hsl(var(--navy) / 0.22)",
       },
       keyframes: {
         "fade-in-up": {
           "0%": { opacity: "0", transform: "translateY(6px)" },
-          "100%": { opacity: "1", transform: "translateY(0)" },
+          // "none", not translateY(0): any leftover transform makes the page a
+          // containing block, so position:fixed dialogs inside it would stop
+          // covering the whole viewport.
+          "100%": { opacity: "1", transform: "none" },
         },
       },
       animation: {

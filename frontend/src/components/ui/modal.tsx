@@ -1,9 +1,13 @@
 "use client";
 
 import { useEffect } from "react";
+import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 
-/** Minimal modal shell (same approach as ConfirmDialog: a fixed overlay, no portal). */
+/**
+ * Minimal modal shell: a fixed overlay rendered into document.body via a
+ * portal, so no ancestor (transforms, filters, overflow) can clip it.
+ */
 export function Modal({
   open,
   title,
@@ -25,11 +29,11 @@ export function Modal({
     return () => window.removeEventListener("keydown", onKey);
   }, [open, dismissable, onClose]);
 
-  if (!open) return null;
+  if (!open || typeof document === "undefined") return null;
 
-  return (
+  return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-overlay/60 p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="modal-title"
@@ -56,6 +60,7 @@ export function Modal({
         </div>
         {children}
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

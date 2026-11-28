@@ -92,7 +92,7 @@ export function NotificationBell() {
       >
         <Bell className="h-4 w-4" aria-hidden="true" />
         {unread > 0 && (
-          <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-danger px-1 text-[10px] font-bold leading-none text-white">
+          <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-danger px-1 text-[10px] font-bold leading-none text-danger-foreground">
             {unread > 99 ? "99+" : unread}
           </span>
         )}
@@ -106,7 +106,7 @@ export function NotificationBell() {
               type="button"
               onClick={() => void markAll()}
               disabled={unread === 0}
-              className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline disabled:cursor-default disabled:text-muted-foreground disabled:no-underline"
+              className="inline-flex items-center gap-1 text-xs font-medium text-primary-strong hover:underline disabled:cursor-default disabled:text-muted-foreground disabled:no-underline"
             >
               <CheckCheck className="h-3.5 w-3.5" aria-hidden="true" />
               Mark all as read

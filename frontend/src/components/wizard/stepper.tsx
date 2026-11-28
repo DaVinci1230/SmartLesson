@@ -32,7 +32,7 @@ export function WizardStepper({ assessmentId }: { assessmentId: string }) {
                   className={cn(
                     "flex h-7 w-7 shrink-0 items-center justify-center rounded-full border text-xs font-semibold transition-colors",
                     isPast && "border-primary bg-primary text-primary-foreground",
-                    isCurrent && !isPast && "border-primary text-primary",
+                    isCurrent && !isPast && "border-primary text-primary-strong",
                     !isPast && !isCurrent && "border-border-strong text-muted-foreground"
                   )}
                 >

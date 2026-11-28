@@ -3,6 +3,7 @@ TQS Export Service - Generate DOCX, PDF, and CSV files from test questions
 """
 
 import io
+from xml.sax.saxutils import escape as xml_escape
 import csv
 import copy
 import random
@@ -49,6 +50,8 @@ class TQSExportService:
         num_versions: int = 2,
         shuffle_question_order: bool = True,
         include_answer_key: bool = True,
+        institution_name: str = None,
+        college_name: str = None,
     ) -> io.BytesIO:
         """
         Export questions to DOCX format.
@@ -99,6 +102,8 @@ class TQSExportService:
             exam_term=exam_term,
             instructor_name=instructor_name,
             include_answer_key=include_answer_key,
+            institution_name=institution_name,
+            college_name=college_name,
         )
     
     def _generate_single_docx(
@@ -111,6 +116,8 @@ class TQSExportService:
         instructor_name: str = "",
         version_label: str = None,
         include_answer_key: bool = True,
+        institution_name: str = None,
+        college_name: str = None,
     ) -> io.BytesIO:
         """Generate a single DOCX document."""
         doc = Document()
@@ -120,11 +127,20 @@ class TQSExportService:
         style.font.name = 'Arial'
         style.font.size = Pt(11)
         
+        # Institution header (Settings -> Branding), above the exam title.
+        for text, size in ((institution_name, 14), (college_name, 11)):
+            if text:
+                inst_para = doc.add_paragraph()
+                inst_para.alignment = WD_ALIGN_PARAGRAPH.CENTER
+                inst_run = inst_para.add_run(text.upper() if size == 14 else text)
+                inst_run.bold = size == 14
+                inst_run.font.size = Pt(size)
+
         # Add Header with version label if provided
         title_text = exam_title or self.default_exam_title
         if version_label:
             title_text = f"{title_text} - {version_label}"
-        
+
         header = doc.add_heading(title_text, level=0)
         header.alignment = WD_ALIGN_PARAGRAPH.CENTER
         
@@ -449,6 +465,8 @@ class TQSExportService:
         num_versions: int = 2,
         shuffle_question_order: bool = True,
         include_answer_key: bool = True,
+        institution_name: str = None,
+        college_name: str = None,
     ) -> io.BytesIO:
         """
         Export questions to PDF format.
@@ -499,6 +517,8 @@ class TQSExportService:
             exam_term=exam_term,
             instructor_name=instructor_name,
             include_answer_key=include_answer_key,
+            institution_name=institution_name,
+            college_name=college_name,
         )
     
     def _generate_single_pdf(
@@ -511,6 +531,8 @@ class TQSExportService:
         instructor_name: str = "",
         version_label: str = None,
         include_answer_key: bool = True,
+        institution_name: str = None,
+        college_name: str = None,
     ) -> io.BytesIO:
         """Generate a single PDF document."""
         pdf_buffer = io.BytesIO()
@@ -570,11 +592,19 @@ class TQSExportService:
             fontName='Helvetica'
         )
         
+        # Institution header (Settings -> Branding), above the exam title.
+        # Escaped here: these strings come from settings, not from the
+        # caller's already-escaped question data.
+        if institution_name:
+            elements.append(Paragraph(xml_escape(institution_name.upper()), subtitle_style))
+        if college_name:
+            elements.append(Paragraph(xml_escape(college_name), info_style))
+
         # Add Header with version label if provided
         title_text = exam_title or self.default_exam_title
         if version_label:
             title_text = f"{title_text} - {version_label}"
-        
+
         elements.append(Paragraph(title_text, title_style))
         elements.append(Paragraph(course_name or self.default_course_name, subtitle_style))
         
