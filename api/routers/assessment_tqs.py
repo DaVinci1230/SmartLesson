@@ -3,13 +3,14 @@ from sqlalchemy.orm import Session
 
 from services.tqs_service import generate_tqs, get_tqs_statistics
 from api.db_mappers import missing_slot_to_response, question_row_to_response
-from api.deps import get_assessment, get_db, get_gemini_key
+from api.deps import get_assessment, get_db, get_gemini_key, require_author
 from api.repositories import question_types as question_types_repo
 from api.repositories import questions as questions_repo
 from api.repositories import tos_slots as tos_slots_repo
 from api.schemas import TQSGenerateRequest, TQSGenerateResponse, TQSStats
 
-router = APIRouter(prefix="/api/assessments/{assessment_id}/tqs", tags=["assessment-tqs"])
+# Router-level: every route here (current and future) is author-only.
+router = APIRouter(prefix="/api/assessments/{assessment_id}/tqs", tags=["assessment-tqs"], dependencies=[Depends(require_author)])
 
 
 def _slot_dicts_with_labels(db: Session, assessment_id: int):

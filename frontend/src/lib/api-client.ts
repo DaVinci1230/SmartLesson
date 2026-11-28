@@ -125,6 +125,14 @@ async function rawFetch(path: string, options: ApiFetchOptions = {}): Promise<Re
 
   if (!res.ok) {
     const detail = await parseErrorDetail(res);
+    // Server-side forced password change (admin-created account or admin reset):
+    // every endpoint except /me, /change-password and /logout answers this.
+    if (res.status === 403 && detail === "password_change_required") {
+      if (typeof window !== "undefined" && window.location.pathname !== "/change-password") {
+        window.location.assign("/change-password");
+      }
+      throw new ApiError("http", "You need to set a new password before continuing.", 403);
+    }
     throw new ApiError("http", detail, res.status);
   }
 

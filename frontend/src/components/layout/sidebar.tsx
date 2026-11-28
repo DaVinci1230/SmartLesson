@@ -2,8 +2,20 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LayoutDashboard, ClipboardList, BookOpen, Presentation, History } from "lucide-react";
+import {
+  BookOpen,
+  ClipboardCheck,
+  ClipboardList,
+  GraduationCap,
+  History,
+  LayoutDashboard,
+  Presentation,
+  ScrollText,
+  Users,
+} from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useCurrentUser } from "@/lib/session";
+import type { Role } from "@/types/auth";
 
 interface NavItem {
   label: string;
@@ -11,15 +23,16 @@ interface NavItem {
   icon: typeof LayoutDashboard;
   /** Route prefix used to decide "active" — defaults to an exact match on `href`. */
   matchPrefix?: string;
+  /** Exact-match only (for a section root like /admin that prefixes its children). */
+  exact?: boolean;
   disabled?: boolean;
 }
 
-const NAV_ITEMS: NavItem[] = [
+const AUTHOR_NAV: NavItem[] = [
   { label: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
   {
-    // The wizard is per-assessment now (/wizard/[assessmentId]/...) -- there's no
-    // single "start here" wizard route anymore, so this points at the dashboard's
-    // assessment list/"New assessment" button instead of a specific step.
+    // The wizard is per-assessment (/wizard/[assessmentId]/...), so this points at
+    // the dashboard's assessment list/"New assessment" button.
     label: "Assessment Generator",
     href: "/dashboard",
     icon: ClipboardList,
@@ -30,15 +43,40 @@ const NAV_ITEMS: NavItem[] = [
   { label: "History", href: "/history", icon: History, disabled: true },
 ];
 
+const REVIEWS: NavItem = { label: "Reviews", href: "/reviews", icon: ClipboardCheck };
+
+const ADMIN_NAV: NavItem[] = [
+  { label: "Overview", href: "/admin", icon: LayoutDashboard, exact: true },
+  { label: "Users", href: "/admin/users", icon: Users },
+  { label: "Programs", href: "/admin/programs", icon: GraduationCap },
+  { label: "Audit Log", href: "/admin/audit-log", icon: ScrollText },
+];
+
+/** Only what the role may access — mirrors the route guards in each area's layout. */
+function navFor(role: Role): NavItem[] {
+  switch (role) {
+    case "admin":
+      return ADMIN_NAV;
+    case "faculty":
+      return AUTHOR_NAV;
+    case "program_head":
+      return [...AUTHOR_NAV.slice(0, 2), REVIEWS, ...AUTHOR_NAV.slice(2)];
+    default:
+      return [REVIEWS];
+  }
+}
+
 /** Fixed-width left navigation for every authenticated route. */
 export function Sidebar() {
   const pathname = usePathname();
+  const user = useCurrentUser();
 
   return (
     <aside className="sticky top-16 h-[calc(100vh-4rem)] w-60 shrink-0 border-r border-border bg-surface">
       <nav aria-label="Main" className="flex h-full flex-col gap-1 p-4">
-        {NAV_ITEMS.map((item) => {
-          const isActive = pathname?.startsWith(item.matchPrefix ?? item.href) ?? false;
+        {navFor(user.role).map((item) => {
+          const target = item.matchPrefix ?? item.href;
+          const isActive = item.exact ? pathname === target : pathname?.startsWith(target) ?? false;
           const Icon = item.icon;
 
           if (item.disabled) {
@@ -61,7 +99,7 @@ export function Sidebar() {
 
           return (
             <Link
-              key={item.href}
+              key={`${item.label}-${item.href}`}
               href={item.href}
               className={cn(
                 "flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors",

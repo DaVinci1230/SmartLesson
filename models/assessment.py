@@ -21,7 +21,7 @@ class Assessment(Base):
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="RESTRICT"), nullable=False)
 
     course_code: Mapped[str] = mapped_column(Text, nullable=False, default="")
     course_title: Mapped[str] = mapped_column(Text, nullable=False, default="")

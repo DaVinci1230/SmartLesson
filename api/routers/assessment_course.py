@@ -1,11 +1,12 @@
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
-from api.deps import get_assessment, get_db
+from api.deps import get_assessment, get_db, require_author
 from api.repositories import assessments as assessments_repo
 from api.schemas import CourseDetails
 
-router = APIRouter(prefix="/api/assessments/{assessment_id}", tags=["assessment-course"])
+# Router-level: every route here (current and future) is author-only.
+router = APIRouter(prefix="/api/assessments/{assessment_id}", tags=["assessment-course"], dependencies=[Depends(require_author)])
 
 
 @router.get("/course-details", response_model=CourseDetails)

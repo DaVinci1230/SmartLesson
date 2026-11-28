@@ -10,6 +10,7 @@ import { ErrorBanner } from "@/components/ui/error-banner";
 import { login } from "@/lib/api/auth";
 import { setToken } from "@/lib/auth";
 import { ApiError } from "@/lib/api-client";
+import { homeForRole } from "@/lib/roles";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -25,9 +26,9 @@ export default function LoginPage() {
     setConnectionError(null);
     setSubmitting(true);
     try {
-      const { access_token } = await login({ username, password });
+      const { access_token, role, must_change_password } = await login({ username, password });
       setToken(access_token);
-      router.push("/dashboard");
+      router.push(must_change_password ? "/change-password" : homeForRole(role));
     } catch (err) {
       if (err instanceof ApiError) {
         if (err.kind === "bad_gateway" || err.kind === "network") {

@@ -69,6 +69,20 @@ open_terminal() {
   fi
 }
 
+# --- Apply database migrations before the backend starts (the API refuses to
+# start against a database that isn't at the latest revision) ---
+echo "Applying database migrations (alembic upgrade head)..."
+if ! ( [ -n "$VENV_ACTIVATE" ] && source "$VENV_ACTIVATE"; python -m alembic upgrade head ); then
+  echo
+  echo "[ERROR] Database migration failed -- not starting the backend."
+  echo "        Check that PostgreSQL is running and DATABASE_URL in .env is correct."
+  echo "        A database created before Alembic was introduced must be stamped once"
+  echo "        first (after a backup): python -m alembic stamp 0001"
+  exit 1
+fi
+echo "[OK] Database schema is up to date."
+echo
+
 # --- Start backend in its own window ---
 echo "Starting backend (uvicorn) in a new window..."
 if [ -n "$VENV_ACTIVATE" ]; then

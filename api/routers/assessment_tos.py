@@ -10,7 +10,7 @@ from services.tos_slot_assignment_service import assign_question_types_to_bloom_
 from services.tos_template_renderer import export_tos_fixed_template
 from services.tos_validation import check_tos_readiness, get_tos_statistics
 from api.db_mappers import outcome_to_response, question_type_cfg_to_response, tos_slot_to_response
-from api.deps import get_assessment, get_db
+from api.deps import get_assessment, get_db, require_author
 from api.repositories import assessments as assessments_repo
 from api.repositories import bloom_config as bloom_config_repo
 from api.repositories import outcomes as outcomes_repo
@@ -25,7 +25,8 @@ from api.schemas import (
     TOSValidationResponse,
 )
 
-router = APIRouter(prefix="/api/assessments/{assessment_id}/tos", tags=["assessment-tos"])
+# Router-level: every route here (current and future) is author-only.
+router = APIRouter(prefix="/api/assessments/{assessment_id}/tos", tags=["assessment-tos"], dependencies=[Depends(require_author)])
 
 _BLOOM_FIELDS = ("remember", "understand", "apply", "analyze", "evaluate", "create")
 

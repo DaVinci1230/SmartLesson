@@ -2,12 +2,13 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from api.db_mappers import outcome_to_response
-from api.deps import get_assessment, get_db
+from api.deps import get_assessment, get_db, require_author
 from api.repositories import outcomes as outcomes_repo
 from api.repositories import tos_slots as tos_slots_repo
 from api.schemas import MessageResponse, OutcomeBulkRequest, OutcomeCreateRequest, OutcomeResponse, OutcomeUpdateRequest
 
-router = APIRouter(prefix="/api/assessments/{assessment_id}/outcomes", tags=["assessment-outcomes"])
+# Router-level: every route here (current and future) is author-only.
+router = APIRouter(prefix="/api/assessments/{assessment_id}/outcomes", tags=["assessment-outcomes"], dependencies=[Depends(require_author)])
 
 _REGEN_MESSAGE = "Regenerate the TOS to apply outcome changes."
 

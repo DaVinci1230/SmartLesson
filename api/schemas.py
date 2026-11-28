@@ -11,17 +11,44 @@ class LoginRequest(BaseModel):
     password: str = Field(..., min_length=1)
 
 
+Role = Literal["admin", "faculty", "program_head", "qa_officer", "academic_office", "custodian"]
+
+
 class TokenResponse(BaseModel):
     access_token: str
     token_type: Literal["bearer"] = "bearer"
     expires_in: int  # seconds
+    role: Role
+    must_change_password: bool
+
+
+class ProgramBrief(BaseModel):
+    id: int
+    code: str
+    name: str
+
+    model_config = {"from_attributes": True}
 
 
 class SessionInfo(BaseModel):
+    """GET /api/auth/me -- who the caller is (no exam content, ever)."""
+
+    id: int
     username: str
+    full_name: str
+    role: Role
+    program: Optional[ProgramBrief] = None
+    must_change_password: bool
     session_id: str
     issued_at: datetime
     expires_at: datetime
+
+
+class ChangePasswordRequest(BaseModel):
+    current_password: str = Field(..., min_length=1)
+    # Length/byte policy is enforced in the route (api/security.password_policy_error)
+    # so the error message is the same everywhere a password is set.
+    new_password: str = Field(..., min_length=1)
 
 
 class MessageResponse(BaseModel):

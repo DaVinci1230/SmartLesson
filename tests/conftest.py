@@ -1,14 +1,14 @@
 import os
-from datetime import datetime, timedelta, timezone
+import uuid
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine
+from sqlalchemy import MetaData, create_engine, inspect, text
 from sqlalchemy.orm import sessionmaker
 
 import core.config as config_module
 import core.database as database_module  # importing this triggers core.config's load_dotenv()
-from core.config import ADMIN_USERNAME, DATABASE_URL, SQL_ECHO
+from core.config import DATABASE_URL, SQL_ECHO
 
 # Force the mock AI provider for the whole test session, regardless of
 # whatever AI_PROVIDER is set to in .env (e.g. "ollama" for everyday local
@@ -31,39 +31,115 @@ _test_engine = create_engine(TEST_DATABASE_URL, echo=SQL_ECHO)
 _TestSessionLocal = sessionmaker(bind=_test_engine)
 
 # Point the whole app at the test database before anything imports api.main/api.deps.
-# This is safe regardless of import order because api/deps.py's get_db() looks up
-# core.database.SessionLocal as a module attribute at call time, not via a frozen
-# `from core.database import SessionLocal` -- so even modules already imported
-# elsewhere will see this reassignment the next time they call SessionLocal()/use
-# `engine`.
+# Safe regardless of import order: api/deps.py's get_db() and core.database's
+# init_db()/seed look up `SessionLocal`/`engine` as module attributes at call time.
 database_module.engine = _test_engine
 database_module.SessionLocal = _TestSessionLocal
 
-from api.deps import AuthContext, get_current_auth  # noqa: E402
 from api.main import app  # noqa: E402
+from api.security import hash_password  # noqa: E402
+from models.program import Program  # noqa: E402
+from models.user import User  # noqa: E402
+
+# One known password for every user the tests create (meets the 10-char policy).
+TEST_PASSWORD = "pytest-Passw0rd!"
 
 
-def _override_auth() -> AuthContext:
-    """No real JWT/password needed -- every test request is treated as the
-    .env-configured admin, via FastAPI's dependency_overrides."""
-    now = datetime.now(timezone.utc)
-    return AuthContext(
-        username=ADMIN_USERNAME,
-        session_id="pytest-session",
-        issued_at=now,
-        expires_at=now + timedelta(hours=1),
-    )
+def alembic_cfg_for(connection=None, url=None):
+    cfg = database_module.alembic_config(url=url)
+    cfg.attributes["configure_logger"] = False  # don't let alembic.ini reconfigure pytest logging
+    if connection is not None:
+        cfg.attributes["connection"] = connection
+    return cfg
 
 
-app.dependency_overrides[get_current_auth] = _override_auth
+def _reset_test_database() -> None:
+    """Leave the test DB empty: drops leftovers from an interrupted run, or
+    from the pre-Alembic create_all() era (tables but no alembic_version)."""
+    if inspect(_test_engine).get_table_names():
+        md = MetaData()
+        md.reflect(bind=_test_engine)
+        md.drop_all(bind=_test_engine)
+    with _test_engine.begin() as conn:
+        conn.execute(text("DROP FUNCTION IF EXISTS audit_log_reject_mutation() CASCADE"))
+        conn.execute(text("DROP SCHEMA IF EXISTS pytest_migrations CASCADE"))
+
+
+def unique(prefix: str) -> str:
+    return f"{prefix}-{uuid.uuid4().hex[:8]}"
+
+
+def make_program(code: str | None = None, name: str = "Pytest Program", active: bool = True) -> Program:
+    with _TestSessionLocal() as db:
+        p = Program(code=(code or unique("P")).upper(), name=name, is_active=active)
+        db.add(p)
+        db.commit()
+        db.refresh(p)
+        db.expunge(p)
+        return p
+
+
+def make_user(
+    role: str,
+    *,
+    program_id: int | None = None,
+    username: str | None = None,
+    must_change_password: bool = False,
+    active: bool = True,
+) -> User:
+    """Creates a user directly in the DB (bypassing the admin API) with
+    TEST_PASSWORD. Program-scoped roles get a fresh program unless one is given."""
+    if role in ("faculty", "program_head") and program_id is None:
+        program_id = make_program().id
+    with _TestSessionLocal() as db:
+        u = User(
+            username=username or unique(f"pytest-{role}"),
+            full_name=f"Pytest {role}",
+            role=role,
+            program_id=program_id,
+            password_hash=hash_password(TEST_PASSWORD),
+            must_change_password=must_change_password,
+            is_active=active,
+        )
+        db.add(u)
+        db.commit()
+        db.refresh(u)
+        db.expunge(u)
+        return u
+
+
+def login(client: TestClient, username: str, password: str = TEST_PASSWORD) -> dict:
+    """Real login through the API; returns request headers for that user."""
+    resp = client.post("/api/auth/login", json={"username": username, "password": password}, headers={"Authorization": ""})
+    assert resp.status_code == 200, resp.text
+    return {"Authorization": f"Bearer {resp.json()['access_token']}"}
 
 
 @pytest.fixture(scope="session")
 def client():
-    # Entering the TestClient context runs the app's lifespan (init_db()), which
-    # creates tables and seeds the admin user -- against _test_engine, per the
-    # reassignment above. Never touches the main database.
+    """Session-wide TestClient against a freshly migrated test DB.
+
+    Default Authorization is a real faculty login, so the assessment tests
+    exercise the real auth path (no dependency overrides). Tests for other
+    roles pass their own `headers=login(...)`.
+    """
+    from alembic import command
+
+    _reset_test_database()
+    command.upgrade(alembic_cfg_for(url=TEST_DATABASE_URL), "head")
+
+    # Entering the TestClient context runs the app lifespan (init_db(): schema
+    # check + .env admin seed) against _test_engine.
     with TestClient(app) as c:
+        faculty = make_user("faculty", username="pytest-faculty")
+        c.headers.update(login(c, faculty.username))
+        c.faculty = faculty  # type: ignore[attr-defined]
         yield c
-    database_module.Base.metadata.drop_all(bind=_test_engine)
+
+    # Full downgrade with real data present -- exercises every downgrade() step.
+    command.downgrade(alembic_cfg_for(url=TEST_DATABASE_URL), "base")
+    leftover = [t for t in inspect(_test_engine).get_table_names() if t != "alembic_version"]
+    assert leftover == [], f"downgrade to base left tables behind: {leftover}"
+    with _test_engine.begin() as conn:
+        conn.execute(text("DROP TABLE IF EXISTS alembic_version"))
     _test_engine.dispose()

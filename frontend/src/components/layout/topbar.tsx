@@ -1,16 +1,20 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { LogOut } from "lucide-react";
+import { KeyRound, LogOut } from "lucide-react";
 import { Logo } from "@/components/brand/logo";
 import { Button } from "@/components/ui/button";
 import { clearToken } from "@/lib/auth";
 import { logout } from "@/lib/api/auth";
+import { useCurrentUser } from "@/lib/session";
+import { ROLE_LABEL } from "@/lib/roles";
 
-/** Shared header for every authenticated route (dashboard, wizard, ...). */
+/** Shared header for every authenticated route: who's signed in, and as what. */
 export function AppTopbar() {
   const router = useRouter();
+  const user = useCurrentUser();
   const [loggingOut, setLoggingOut] = useState(false);
 
   async function handleLogout() {
@@ -28,12 +32,29 @@ export function AppTopbar() {
 
   return (
     <header className="border-b border-border">
-      <div className="mx-auto flex h-16 max-w-5xl items-center justify-between px-6">
+      <div className="mx-auto flex h-16 max-w-5xl items-center justify-between gap-4 px-6">
         <Logo />
-        <Button variant="ghost" onClick={handleLogout} loading={loggingOut} className="h-9 px-3">
-          <LogOut className="h-4 w-4" aria-hidden="true" />
-          Log out
-        </Button>
+        <div className="flex items-center gap-2">
+          <div className="hidden text-right sm:block">
+            <p className="text-sm font-medium leading-tight text-foreground">{user.full_name}</p>
+            <p className="text-xs leading-tight text-muted-foreground">
+              {ROLE_LABEL[user.role]}
+              {user.program ? ` · ${user.program.code}` : ""}
+            </p>
+          </div>
+          <Link
+            href="/change-password"
+            title="Change password"
+            aria-label="Change password"
+            className="flex h-9 w-9 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-surface hover:text-foreground"
+          >
+            <KeyRound className="h-4 w-4" aria-hidden="true" />
+          </Link>
+          <Button variant="ghost" onClick={handleLogout} loading={loggingOut} className="h-9 px-3">
+            <LogOut className="h-4 w-4" aria-hidden="true" />
+            Log out
+          </Button>
+        </div>
       </div>
     </header>
   );

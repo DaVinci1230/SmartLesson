@@ -10,6 +10,7 @@ from models.question import Question
 from models.question_type_cfg import QuestionTypeCfg
 from models.tos import TosSlot
 from models.user import User
+from tests.conftest import make_user
 
 # No per-test Gemini monkeypatching needed -- tests/conftest.py forces
 # core.config.AI_PROVIDER = "mock" for the whole session, so every call that
@@ -157,10 +158,8 @@ def test_full_assessment_flow(client):
 
 
 def test_ownership_check_returns_404(client):
+    other_user = make_user("faculty")
     with SessionLocal() as db:
-        other_user = User(username="pytest-other-user", password_hash="x")
-        db.add(other_user)
-        db.commit()
         other_assessment = Assessment(
             user_id=other_user.id,
             course_code="OTHER",

@@ -1,21 +1,36 @@
 "use client";
 
+import { useEffect } from "react";
+import { useRouter } from "next/navigation";
 import { Loader2 } from "lucide-react";
 import { useRequireAuth } from "@/hooks/use-require-auth";
+import { SessionProvider, useSession } from "@/lib/session";
 import { AppTopbar } from "@/components/layout/topbar";
 import { Sidebar } from "@/components/layout/sidebar";
+import { ErrorBanner } from "@/components/ui/error-banner";
 
-/**
- * Shared shell for every authenticated route (dashboard, wizard, ...).
- * Route group only — doesn't affect URLs (/dashboard, /wizard/* stay as-is).
- */
-export default function AppLayout({ children }: { children: React.ReactNode }) {
-  const status = useRequireAuth();
+function Spinner() {
+  return (
+    <div className="flex min-h-screen items-center justify-center">
+      <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" aria-hidden="true" />
+    </div>
+  );
+}
 
-  if (status === "checking") {
+function Shell({ children }: { children: React.ReactNode }) {
+  const { state, refresh } = useSession();
+  const router = useRouter();
+  const mustChange = state.status === "ready" && state.user.must_change_password;
+
+  useEffect(() => {
+    if (mustChange) router.replace("/change-password");
+  }, [mustChange, router]);
+
+  if (state.status === "loading" || mustChange) return <Spinner />;
+  if (state.status === "error") {
     return (
-      <div className="flex min-h-screen items-center justify-center">
-        <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" aria-hidden="true" />
+      <div className="mx-auto max-w-md px-6 py-20">
+        <ErrorBanner message={state.message} onRetry={refresh} />
       </div>
     );
   }
@@ -28,5 +43,20 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         <main className="mx-auto min-w-0 max-w-5xl flex-1 px-6 py-10">{children}</main>
       </div>
     </div>
+  );
+}
+
+/**
+ * Shared shell for every authenticated route. Route group only — doesn't
+ * affect URLs. Per-area role guards live in each area's own layout
+ * (dashboard/, wizard/, admin/, reviews/).
+ */
+export default function AppLayout({ children }: { children: React.ReactNode }) {
+  const status = useRequireAuth();
+  if (status === "checking") return <Spinner />;
+  return (
+    <SessionProvider>
+      <Shell>{children}</Shell>
+    </SessionProvider>
   );
 }

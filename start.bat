@@ -43,6 +43,26 @@ if not exist ".env" (
 echo [OK] .env file found.
 echo.
 
+REM --- Apply database migrations before the backend starts (the API refuses to
+REM     start against a database that isn't at the latest revision) ---
+echo Applying database migrations (alembic upgrade head)...
+if defined VENV_ACTIVATE (
+    call "!VENV_ACTIVATE!"
+)
+python -m alembic upgrade head
+if errorlevel 1 (
+    echo.
+    echo [ERROR] Database migration failed -- not starting the backend.
+    echo         Check that PostgreSQL is running and DATABASE_URL in .env is correct.
+    echo         A database created before Alembic was introduced must be stamped once
+    echo         first ^(after a backup^): python -m alembic stamp 0001
+    echo.
+    pause
+    exit /b 1
+)
+echo [OK] Database schema is up to date.
+echo.
+
 REM --- Start backend in its own window ---
 echo Starting backend (uvicorn) in a new window...
 if defined VENV_ACTIVATE (

@@ -6,7 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from core.config import FRONTEND_ORIGIN
 from core.database import init_db
 from services.ai_provider import get_provider_status
-from api.routers import auth
+from api.routers import admin_audit, admin_programs, admin_users, auth
 from api.routers import (
     assessment_bloom,
     assessment_course,
@@ -55,7 +55,14 @@ app.add_middleware(
 
 app.include_router(auth.router)
 
-# DB-backed routes under /api/assessments/...
+# Admin-only (router-level require_admin). Accounts, programs, audit log --
+# never exam content.
+app.include_router(admin_users.router)
+app.include_router(admin_programs.router)
+app.include_router(admin_audit.router)
+
+# DB-backed routes under /api/assessments/... -- authors only (faculty +
+# program_head), via router-level require_author on every assessment router.
 app.include_router(assessments.router)
 app.include_router(assessment_course.router)
 app.include_router(assessment_syllabus.router)

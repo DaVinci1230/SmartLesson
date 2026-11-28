@@ -83,6 +83,18 @@ FRONTEND_ORIGIN = os.getenv("FRONTEND_ORIGIN", "http://localhost:3000")
 MAX_SYLLABUS_UPLOAD_MB = int(os.getenv("MAX_SYLLABUS_UPLOAD_MB", "10"))
 MAX_TOS_UPLOAD_MB = int(os.getenv("MAX_TOS_UPLOAD_MB", "5"))
 
-# SQLAlchemy engine SQL logging -- off by default; the seed upsert never logs
+# SQLAlchemy engine SQL logging -- off by default; the admin seed never logs
 # password_hash regardless of this setting (see core/database.py).
 SQL_ECHO = os.getenv("SQL_ECHO", "false").strip().lower() in ("1", "true", "yes")
+
+# Login lockout: after LOGIN_MAX_FAILURES consecutive bad passwords for one
+# username, that account refuses logins for LOGIN_LOCKOUT_MINUTES. An admin
+# password reset clears the lock.
+LOGIN_MAX_FAILURES = int(os.getenv("LOGIN_MAX_FAILURES", "5"))
+LOGIN_LOCKOUT_MINUTES = int(os.getenv("LOGIN_LOCKOUT_MINUTES", "15"))
+
+# Applies to every password set through the app (change-password, break-glass
+# CLI). bcrypt only hashes the first 72 bytes, so longer input is rejected
+# rather than silently truncated.
+PASSWORD_MIN_LENGTH = 10
+PASSWORD_MAX_BYTES = 72

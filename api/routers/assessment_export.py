@@ -6,12 +6,13 @@ from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 
 from services.tqs_export_service import tqs_export_service
-from api.deps import get_assessment, get_db
+from api.deps import get_assessment, get_db, require_author
 from api.repositories import assessments as assessments_repo
 from api.repositories import questions as questions_repo
 from api.sanitize import escape_questions_for_pdf, escape_text_for_pdf, sanitize_csv_buffer
 
-router = APIRouter(prefix="/api/assessments/{assessment_id}/tqs", tags=["assessment-export"])
+# Router-level: every route here (current and future) is author-only.
+router = APIRouter(prefix="/api/assessments/{assessment_id}/tqs", tags=["assessment-export"], dependencies=[Depends(require_author)])
 
 _CONTENT_TYPES = {
     "docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",

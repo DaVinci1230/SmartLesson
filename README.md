@@ -6,7 +6,7 @@ An AI-assisted syllabus-to-exam workflow: upload a course syllabus (or enter det
 
 Decoupled backend + frontend:
 
-- **Backend** — FastAPI (`api/`), with business logic in `services/`, configuration in `core/`, and data models in `models/`. JWT-based auth against a single configured admin account; per-session state is held in-process (see `api/store.py`) rather than a database.
+- **Backend** — FastAPI (`api/`), with business logic in `services/`, configuration in `core/`, and SQLAlchemy models in `models/` on PostgreSQL. Schema changes are Alembic migrations (`alembic/`). Accounts live in the `users` table with role-based access (see *Roles* below); JWTs carry the user id and role, and the server re-checks both against the database on every request.
 - **Frontend** — Next.js 14 (App Router) in `frontend/`, TypeScript + Tailwind, calling the backend over `NEXT_PUBLIC_API_BASE_URL`.
 
 ## Running locally
@@ -53,7 +53,45 @@ Generate `ADMIN_PASSWORD_HASH` with:
 python -c "import bcrypt; print(bcrypt.hashpw(b'your-password', bcrypt.gensalt()).decode())"
 ```
 
+Apply migrations before the first start and after every pull (the API refuses to start against a database that isn't at the latest revision; `start.bat`/`start.sh` do this for you):
+
+```powershell
+python -m alembic upgrade head
+```
+
+A database created **before** Alembic was introduced already has the baseline tables, so stamp it once (after taking a `pg_dump` backup), then upgrade:
+
+```powershell
+python -m alembic stamp 0001
+python -m alembic upgrade head
+```
+
 Once running: API docs at `http://127.0.0.1:8000/docs`, health check at `/health`.
+
+#### Bootstrap admin and accounts
+
+On startup the `.env` `ADMIN_USERNAME`/`ADMIN_PASSWORD_HASH` account is inserted as an administrator **only if it doesn't exist yet** — it is never overwritten, so a password changed in the app survives restarts. Everyone else is created in the admin UI (**Users → New user**), which generates a temporary password shown once; the user must change it at first sign-in. Passwords are at least 10 characters. Five wrong passwords lock an account for 15 minutes; an admin password reset clears the lock.
+
+Locked out of the admin account? Break-glass reset from the repo root (prompts twice, never echoes):
+
+```powershell
+python -m scripts.reset_admin            # or: --username other_admin
+```
+
+Moving assessments between authors (e.g. off the bootstrap admin, who may not own any):
+
+```powershell
+python -m scripts.reassign_assessments --from-user 1 --to-user <username-or-id> --dry-run
+python -m scripts.reassign_assessments --from-user 1 --to-user <username-or-id>
+```
+
+#### Tests
+
+```powershell
+python -m pytest
+```
+
+Runs against `TEST_DATABASE_URL` (never `DATABASE_URL`): migrates it to head, runs the suite, then downgrades to base — so migrations up/down and model-vs-migration drift are tested on every run.
 
 #### Frontend (port 3000)
 
@@ -65,12 +103,25 @@ npm run dev
 
 Requires `frontend/.env.local` with `NEXT_PUBLIC_API_BASE_URL=http://127.0.0.1:8000` (see `frontend/.env.example`). Open `http://localhost:3000` — it redirects to `/login`.
 
+## Roles
+
+| Role | Lands on | Can access |
+|---|---|---|
+| Administrator | `/admin` | Users, programs, audit log. **No exam content** — every `/api/assessments` route returns 403. |
+| Faculty | `/dashboard` | Their own assessments (wizard). Belongs to one program. |
+| Program Head | `/dashboard` | Everything faculty can, plus Reviews (Phase C). One active program head per program. |
+| QA Officer / Academic Office / Custodian | `/reviews` | Reviews (placeholder until the approval workflow lands). Not program-scoped. |
+
+Authorization is enforced by router-level `require_roles(...)` dependencies on the backend; the frontend's role guards and navigation only mirror it.
+
 ## Repository layout
 
 ```
-api/            FastAPI app: routers, schemas, auth
+api/            FastAPI app: routers, schemas, auth, audit log helper
+alembic/        Database migrations (0001 baseline, 0002 roles/programs/audit)
+scripts/        Operational CLIs (reset_admin, reassign_assessments)
 services/       Business logic (PDF/syllabus extraction, TOS/TQS generation, export)
-core/           Configuration
+core/           Configuration, database engine/startup checks
 models/         Data models
 frontend/       Next.js 14 app (wizard UI: Course/Syllabus → Outcomes → Bloom Weights → Question Types → TOS → Questions)
 legacy/         Retired Streamlit prototype and its archived development docs — see below
