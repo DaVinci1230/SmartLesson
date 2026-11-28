@@ -123,3 +123,6 @@ class AdminSummary(BaseModel):
     programs_active: int
     programs_inactive: int
     programs_without_head: list[str]
+    # Workflow health -- counts only, never exam content.
+    waiting_over_3_days: int  # at a review stage or awaiting print for more than 3 days
+    open_claims: int  # review + print claims currently held

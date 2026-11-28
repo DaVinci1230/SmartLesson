@@ -47,10 +47,14 @@ class TQSExportService:
         shuffle_choices: bool = False,
         generate_versions: bool = False,
         num_versions: int = 2,
-        shuffle_question_order: bool = True
+        shuffle_question_order: bool = True,
+        include_answer_key: bool = True,
     ) -> io.BytesIO:
         """
         Export questions to DOCX format.
+
+        include_answer_key=False produces a test paper only (no answer-key
+        section) -- what the custodian prints. Not combinable with versions.
         
         Args:
             questions: List of question dictionaries
@@ -67,6 +71,8 @@ class TQSExportService:
         Returns:
             BytesIO object containing DOCX file
         """
+        if generate_versions and not include_answer_key:
+            raise ValueError("include_answer_key=False is only supported for single-version exports")
         # Generate versions if requested
         if generate_versions:
             return self._export_docx_with_versions(
@@ -91,7 +97,8 @@ class TQSExportService:
             exam_title=exam_title,
             instructions=instructions,
             exam_term=exam_term,
-            instructor_name=instructor_name
+            instructor_name=instructor_name,
+            include_answer_key=include_answer_key,
         )
     
     def _generate_single_docx(
@@ -102,7 +109,8 @@ class TQSExportService:
         instructions: List[str] = None,
         exam_term: str = "Midterm",
         instructor_name: str = "",
-        version_label: str = None
+        version_label: str = None,
+        include_answer_key: bool = True,
     ) -> io.BytesIO:
         """Generate a single DOCX document."""
         doc = Document()
@@ -171,11 +179,12 @@ class TQSExportService:
         for q in questions:
             self._add_question_to_docx(doc, q)
         
-        # Add Page Break before Answer Key
-        doc.add_page_break()
-        
-        # Add Answer Key
-        self._add_answer_key_to_docx(doc, questions)
+        if include_answer_key:
+            # Add Page Break before Answer Key
+            doc.add_page_break()
+
+            # Add Answer Key
+            self._add_answer_key_to_docx(doc, questions)
         
         # Save to BytesIO
         docx_file = io.BytesIO()
@@ -438,10 +447,14 @@ class TQSExportService:
         shuffle_choices: bool = False,
         generate_versions: bool = False,
         num_versions: int = 2,
-        shuffle_question_order: bool = True
+        shuffle_question_order: bool = True,
+        include_answer_key: bool = True,
     ) -> io.BytesIO:
         """
         Export questions to PDF format.
+
+        include_answer_key=False produces a test paper only (no answer-key
+        section) -- what the custodian prints. Not combinable with versions.
         
         Args:
             questions: List of question dictionaries
@@ -458,6 +471,8 @@ class TQSExportService:
         Returns:
             BytesIO object containing PDF file
         """
+        if generate_versions and not include_answer_key:
+            raise ValueError("include_answer_key=False is only supported for single-version exports")
         # Generate versions if requested
         if generate_versions:
             return self._export_pdf_with_versions(
@@ -482,7 +497,8 @@ class TQSExportService:
             exam_title=exam_title,
             instructions=instructions,
             exam_term=exam_term,
-            instructor_name=instructor_name
+            instructor_name=instructor_name,
+            include_answer_key=include_answer_key,
         )
     
     def _generate_single_pdf(
@@ -493,7 +509,8 @@ class TQSExportService:
         instructions: List[str] = None,
         exam_term: str = "Midterm",
         instructor_name: str = "",
-        version_label: str = None
+        version_label: str = None,
+        include_answer_key: bool = True,
     ) -> io.BytesIO:
         """Generate a single PDF document."""
         pdf_buffer = io.BytesIO()
@@ -591,11 +608,12 @@ class TQSExportService:
         for q in questions:
             self._add_question_to_pdf(elements, q, question_style, styles)
         
-        # Page Break before Answer Key
-        elements.append(PageBreak())
-        
-        # Add Answer Key
-        self._add_answer_key_to_pdf(elements, questions, title_style, question_style, styles)
+        if include_answer_key:
+            # Page Break before Answer Key
+            elements.append(PageBreak())
+
+            # Add Answer Key
+            self._add_answer_key_to_pdf(elements, questions, title_style, question_style, styles)
         
         # Build PDF
         doc.build(elements)

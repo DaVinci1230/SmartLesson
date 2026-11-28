@@ -10,7 +10,7 @@ from fastapi import HTTPException, status
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from api import audit
+from api import audit, notifications
 from api.submission_schemas import (
     ActorRef,
     ChecklistItem,
@@ -214,6 +214,7 @@ def submit(
         first_stage = "program_head"
     db.add(ReviewStage(version_id=version.id, stage=first_stage, seq=STAGE_SEQ[first_stage], status="pending"))
     sub.current_stage = first_stage
+    notifications.on_submitted(db, sub, version, first_stage, actor=user, resubmission=is_resubmission)
 
     audit.record(
         db,
@@ -318,13 +319,11 @@ def submission_detail(db: Session, assessment_id: int) -> SubmissionDetail:
         .all()
     )
     actions = db.query(ReviewAction).filter(ReviewAction.submission_id == sub.id).order_by(ReviewAction.id).all()
-    prints = {
-        p.version_id: PrintRequestInfo(status=p.status, copies=p.copies, printed_at=p.printed_at)
-        for p in db.query(PrintRequest).filter(PrintRequest.version_id.in_(version_no_by_id.keys())).all()
-    }
+    print_rows = db.query(PrintRequest).filter(PrintRequest.version_id.in_(version_no_by_id.keys())).all()
 
     user_ids = {v.submitted_by for v in versions} | {a.actor_id for a in actions}
     user_ids |= {s.claimed_by for s in stages if s.claimed_by} | {s.acted_by for s in stages if s.acted_by}
+    user_ids |= {p.printed_by for p in print_rows if p.printed_by}
     users = {u.id: u for u in db.query(User).filter(User.id.in_(user_ids)).all()}
 
     def ref(uid: Optional[int], role: Optional[str] = None) -> Optional[ActorRef]:
@@ -332,6 +331,11 @@ def submission_detail(db: Session, assessment_id: int) -> SubmissionDetail:
             return None
         u = users.get(uid)
         return ActorRef(id=uid, full_name=u.full_name if u else f"User #{uid}", role=role or (u.role if u else ""))
+
+    prints = {
+        p.version_id: PrintRequestInfo(status=p.status, copies=p.copies, printed_at=p.printed_at, printed_by=ref(p.printed_by))
+        for p in print_rows
+    }
 
     stages_by_version: dict[int, list[StageInfo]] = {}
     for s in stages:

@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Optional
 
 from fastapi import APIRouter, Depends, Query
@@ -9,6 +9,7 @@ from api.admin_schemas import AdminSummary, AuditLogEntry, AuditLogPage
 from api.deps import get_db, require_admin
 from models.audit_log import AuditLog
 from models.program import Program
+from models.submission import ExamSubmission, PrintRequest, ReviewAction, ReviewStage
 from models.user import ROLES, User
 
 router = APIRouter(prefix="/api/admin", tags=["admin"], dependencies=[Depends(require_admin)])
@@ -81,7 +82,30 @@ def summary(db: Session = Depends(get_db)):
         .filter(User.role == "program_head", User.is_active.is_(True))
         .all()
     }
+    # When did each live submission arrive where it is now? The latest of the
+    # actions that move it forward (submit/resubmit/skip/approve) on its current version.
+    arrived = (
+        db.query(func.max(ReviewAction.created_at))
+        .join(ExamSubmission, ExamSubmission.id == ReviewAction.submission_id)
+        .filter(
+            ExamSubmission.status.in_(("in_review", "approved")),
+            ReviewAction.version_id == ExamSubmission.current_version_id,
+            ReviewAction.action.in_(("submit", "resubmit", "skip", "approve")),
+        )
+        .group_by(ExamSubmission.id)
+        .all()
+    )
+    cutoff = now - timedelta(days=3)
+    review_claims = (
+        db.query(func.count(ReviewStage.id))
+        .join(ExamSubmission, ExamSubmission.current_version_id == ReviewStage.version_id)
+        .filter(ReviewStage.status == "on_process", ExamSubmission.status == "in_review")
+        .scalar()
+    )
+    print_claims = db.query(func.count(PrintRequest.id)).filter(PrintRequest.status == "on_process").scalar()
     return AdminSummary(
+        waiting_over_3_days=sum(1 for (t,) in arrived if t and t < cutoff),
+        open_claims=review_claims + print_claims,
         users_by_role={r: by_role.get(r, 0) for r in ROLES},
         active_users=active,
         inactive_users=inactive,

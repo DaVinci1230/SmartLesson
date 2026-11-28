@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { ClipboardCheck, Printer } from "lucide-react";
+import { ClipboardCheck } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { ErrorBanner } from "@/components/ui/error-banner";
@@ -10,7 +10,8 @@ import { getReviewCounts, listReviews } from "@/lib/api/reviews";
 import { ApiError } from "@/lib/api-client";
 import { formatDateTime } from "@/lib/format";
 import { STAGE_LABEL, STAGE_STATUS_LABEL } from "@/lib/review";
-import { ACTIVE_REVIEWER_ROLES, ROLE_LABEL } from "@/lib/roles";
+import { ROLE_LABEL } from "@/lib/roles";
+import { StatTile } from "@/components/ui/stat";
 import { useCurrentUser } from "@/lib/session";
 import { cn } from "@/lib/utils";
 import type { ReviewCounts, ReviewQueueItem, ReviewTab } from "@/types/review";
@@ -50,6 +51,12 @@ function ReviewQueue() {
         <p className="text-sm text-muted-foreground">
           {scope}. Claim an item to review it; only the person who claimed it can approve or deny.
         </p>
+      </div>
+
+      <div className="grid grid-cols-3 gap-4">
+        <StatTile label="Waiting" value={counts?.waiting} tone="primary" onClick={() => setTab("waiting")} active={tab === "waiting"} />
+        <StatTile label="In progress (mine)" value={counts?.in_progress} onClick={() => setTab("in_progress")} active={tab === "in_progress"} />
+        <StatTile label="Done this week" value={counts?.done_this_week} tone="success" onClick={() => setTab("done")} active={tab === "done"} />
       </div>
 
       <div role="tablist" aria-label="Review queues" className="flex gap-1 border-b border-border">
@@ -142,20 +149,5 @@ function ReviewQueue() {
 }
 
 export default function ReviewsPage() {
-  const user = useCurrentUser();
-  if (!ACTIVE_REVIEWER_ROLES.includes(user.role)) {
-    // Custodian: the print queue arrives in Phase D.
-    return (
-      <div className="animate-fade-in-up space-y-6">
-        <h1 className="font-display text-2xl font-semibold tracking-tight text-foreground">Print queue</h1>
-        <Card className="flex flex-col items-center gap-3 py-12 text-center">
-          <Printer className="h-8 w-8 text-muted-foreground" aria-hidden="true" />
-          <p className="max-w-sm text-sm text-muted-foreground">
-            Approved exams forwarded by the Academic Office will appear here once the print queue is switched on.
-          </p>
-        </Card>
-      </div>
-    );
-  }
   return <ReviewQueue />;
 }

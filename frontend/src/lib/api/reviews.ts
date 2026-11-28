@@ -21,8 +21,13 @@ export const exportReviewTqs = (stageId: number | string, format: TqsExportForma
 
 // ---- admin
 export const listReviewClaims = () => apiFetch<AdminClaim[]>("/api/admin/review-claims");
-export const adminReleaseClaim = (stageId: number, comment?: string) =>
-  apiFetch<AdminClaim[]>(`/api/admin/review-claims/${stageId}/release`, {
-    method: "POST",
-    body: { comment: comment || null },
-  });
+export const adminReleaseClaim = (claim: Pick<AdminClaim, "kind" | "id">, comment?: string) =>
+  apiFetch<AdminClaim[]>(
+    claim.kind === "print"
+      ? `/api/admin/review-claims/print/${claim.id}/release`
+      : `/api/admin/review-claims/${claim.id}/release`,
+    {
+      method: "POST",
+      body: { comment: comment || null },
+    }
+  );

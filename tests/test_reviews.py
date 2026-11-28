@@ -187,7 +187,7 @@ def test_admin_can_release_a_claim(client):
     admin_user = make_user("admin")
     admin = login(client, admin_user.username)
     claims = client.get("/api/admin/review-claims", headers=admin).json()
-    assert any(c["stage_id"] == stage_id for c in claims)
+    assert any(c["kind"] == "review" and c["id"] == stage_id for c in claims)
     assert MARKER not in str(claims)
     r = client.post(f"/api/admin/review-claims/{stage_id}/release", json={"comment": "Reviewer on leave"}, headers=admin)
     assert r.status_code == 200
@@ -233,7 +233,7 @@ def test_full_approval_chain_creates_print_request(client):
     assert client.put(f"/api/assessments/{aid}/course-details", json={"course_code": "X"}, headers=fh).status_code == 409
     mine = client.get(f"/api/assessments/{aid}/submission", headers=fh).json()
     assert mine["submission"]["status"] == "approved"
-    assert mine["versions"][0]["print_request"] == {"status": "pending", "copies": 45, "printed_at": None}
+    assert mine["versions"][0]["print_request"] == {"status": "pending", "copies": 45, "printed_at": None, "printed_by": None}
     assert mine["versions"][0]["stages"][0]["comment"] == "Looks good"
 
     # Each reviewer sees it under Done; it's out of every Waiting queue.
@@ -353,3 +353,60 @@ def test_review_actions_remain_immutable(client):
             with pytest.raises(DBAPIError, match="is immutable"):
                 db.execute(text(stmt))
             db.rollback()
+
+
+# ---------------------------------------------------------------- pre-Phase-D checks
+
+
+def test_reviewers_see_only_items_currently_at_their_stage(client):
+    fac, head = _setup_faculty()
+    _, _, sub_id = _submitted(client, fac)
+    ph = login(client, head.username)
+    qa_user, ao_user = make_user("qa_officer"), make_user("academic_office")
+    qa, ao = login(client, qa_user.username), login(client, ao_user.username)
+    ph_stage = _item(client, ph, sub_id)["stage_id"]
+
+    # Still at the program_head stage: QA and Academic Office can't open it in any way.
+    for h in (qa, ao):
+        assert _item(client, h, sub_id) is None
+        for path in (f"/api/reviews/{ph_stage}", f"/api/reviews/{ph_stage}/tos/export",
+                     f"/api/reviews/{ph_stage}/tqs/export?format=pdf"):
+            assert client.get(path, headers=h).status_code == 404, path
+        assert _claim(client, h, ph_stage).status_code == 404
+
+    _claim_and_approve(client, ph, sub_id)
+    qa_stage = _item(client, qa, sub_id)["stage_id"]
+    assert client.get(f"/api/reviews/{qa_stage}", headers=qa).status_code == 200
+    # QA still can't open the (finished) program-head stage; Academic Office can't open QA's.
+    assert client.get(f"/api/reviews/{ph_stage}", headers=qa).status_code == 404
+    assert client.get(f"/api/reviews/{qa_stage}", headers=ao).status_code == 404
+    # The program head keeps read-only access to the stage they decided.
+    d = client.get(f"/api/reviews/{ph_stage}", headers=ph).json()
+    assert d["can_act"] is False and d["can_claim"] is False
+    # ...but not to QA's stage.
+    assert client.get(f"/api/reviews/{qa_stage}", headers=ph).status_code == 404
+
+
+def test_regenerate_is_refused_while_locked(client):
+    from api.deps import EDIT_LOCKED_DETAIL
+
+    fac, head = _setup_faculty()
+    fh, aid, sub_id = _submitted(client, fac)
+    calls = (
+        ("POST", f"/api/assessments/{aid}/tqs/generate", {"shuffle": False}),
+        ("POST", f"/api/assessments/{aid}/tqs/generate-missing", None),
+        ("POST", f"/api/assessments/{aid}/questions/1/regenerate", None),
+    )
+
+    def assert_all_locked():
+        for method, url, body in calls:
+            r = client.request(method, url, json=body, headers=fh)
+            assert r.status_code == 409 and r.json()["detail"] == EDIT_LOCKED_DETAIL, (url, r.status_code)
+
+    assert_all_locked()  # in review
+    ph, qa, ao = login(client, head.username), login(client, make_user("qa_officer").username), login(client, make_user("academic_office").username)
+    for h in (ph, qa, ao):
+        _claim_and_approve(client, h, sub_id)
+    assert_all_locked()  # approved
+    with SessionLocal() as db:
+        assert db.query(SubmissionVersion).filter(SubmissionVersion.submission_id == sub_id).count() == 1

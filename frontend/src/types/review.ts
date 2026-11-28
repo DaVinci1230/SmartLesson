@@ -34,6 +34,7 @@ export interface ReviewQueueItem {
 export interface ReviewCounts {
   waiting: number;
   in_progress: number;
+  done_this_week: number;
 }
 
 /** The frozen exam, as stored in submission_versions.snapshot (services/exam_snapshot.py). */
@@ -86,7 +87,9 @@ export interface ReviewDetail {
 }
 
 export interface AdminClaim {
-  stage_id: number;
+  /** review: id is a review stage id; print: a print request id. */
+  kind: "review" | "print";
+  id: number;
   stage: StageName;
   submission_id: number;
   version_no: number;

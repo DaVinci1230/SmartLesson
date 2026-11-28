@@ -87,4 +87,6 @@ export interface AdminSummary {
   programs_active: number;
   programs_inactive: number;
   programs_without_head: string[];
+  waiting_over_3_days: number;
+  open_claims: number;
 }

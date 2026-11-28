@@ -22,6 +22,22 @@ CONTENT_TYPES = {
 }
 
 
+# tqs_export_service branches on a fixed set of type names ('MCQ' shows the
+# choices; 'Short Answer' an answer line; 'Essay'/'Problem Solving' answer
+# space). Snapshots store the canonical id plus the teacher's free-text label
+# (e.g. "Multiple Choice (MCQ)"), so the renderer must get the kind, not the
+# label -- passing the label silently dropped every MCQ's choices.
+_RENDER_KIND = {
+    "mcq": "MCQ",
+    "short_answer": "Short Answer",
+    "identification": "Short Answer",
+    "essay": "Essay",
+    "problem_solving": "Problem Solving",
+    "drawing_diagram": "Essay",
+}
+_ANSWER_FIELDS = ("correct_answer", "answer_key", "sample_answer")
+
+
 class NothingToExport(Exception):
     """The snapshot has no TOS slots / no questions to render."""
 
@@ -54,7 +70,7 @@ def tqs_questions(snapshot: dict) -> list[dict]:
             {
                 "question_number": q["question_number"],
                 "slot_id": q["slot_id"],
-                "type": label,
+                "type": _RENDER_KIND.get(s["question_type"], label),
                 "question_type": label,
                 "question_text": q["stem"],
                 "bloom_level": s["bloom_level"],
@@ -154,3 +170,33 @@ def render_tos(snapshot: dict, *, version_no: Optional[int] = None) -> RenderedF
     )
     course_code = course.get("course_code") or "TOS"
     return RenderedFile(excel, f"TOS_{course_code}_{_exam_term(snapshot)}{_suffix(version_no)}.xlsx", CONTENT_TYPES["xlsx"])
+
+
+def render_test_paper(snapshot: dict, format: Literal["docx", "pdf"], *, version_no: Optional[int] = None) -> RenderedFile:
+    """The printable test paper for the custodian: questions and choices only.
+    Never contains an answer key, correct answers, rubrics or sample answers --
+    the answer fields are blanked out of the data AND the answer-key section is
+    switched off, so neither a renderer bug nor a flag mistake can leak them."""
+    questions = tqs_questions(snapshot)
+    if not questions:
+        raise NothingToExport("No questions to print")
+    for q in questions:
+        for f in _ANSWER_FIELDS:
+            q[f] = ""
+    exam_term = _exam_term(snapshot)
+    course = snapshot["course"]
+    if format == "docx":
+        buf = tqs_export_service.export_to_docx(
+            questions, course_name=course.get("course_title") or None, exam_term=exam_term,
+            instructor_name=course.get("instructor") or "", include_answer_key=False,
+        )
+    else:
+        buf = tqs_export_service.export_to_pdf(
+            escape_questions_for_pdf(questions),
+            course_name=escape_text_for_pdf(course.get("course_title") or None),
+            exam_term=exam_term,
+            instructor_name=escape_text_for_pdf(course.get("instructor") or ""),
+            include_answer_key=False,
+        )
+    code = course.get("course_code") or "Exam"
+    return RenderedFile(buf, f"TestPaper_{code}_{exam_term}{_suffix(version_no)}.{format}", CONTENT_TYPES[format])

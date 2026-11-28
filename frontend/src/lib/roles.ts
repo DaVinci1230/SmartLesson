@@ -36,5 +36,6 @@ export const ADMIN_ROLES: Role[] = ["admin"];
 export function homeForRole(role: Role): string {
   if (role === "admin") return "/admin";
   if (AUTHOR_ROLES.includes(role)) return "/dashboard";
+  if (role === "custodian") return "/print-queue";
   return "/reviews";
 }

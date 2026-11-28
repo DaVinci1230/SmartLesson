@@ -10,6 +10,7 @@ import { clearToken } from "@/lib/auth";
 import { logout } from "@/lib/api/auth";
 import { useCurrentUser } from "@/lib/session";
 import { ROLE_LABEL } from "@/lib/roles";
+import { NotificationBell } from "@/components/layout/notification-bell";
 
 /** Shared header for every authenticated route: who's signed in, and as what. */
 export function AppTopbar() {
@@ -42,6 +43,7 @@ export function AppTopbar() {
               {user.program ? ` · ${user.program.code}` : ""}
             </p>
           </div>
+          <NotificationBell />
           <Link
             href="/change-password"
             title="Change password"

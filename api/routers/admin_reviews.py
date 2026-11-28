@@ -3,7 +3,7 @@ deactivated). No exam content -- ids, stages and people only."""
 from fastapi import APIRouter, Depends, Request
 from sqlalchemy.orm import Session
 
-from api import reviews
+from api import printing, reviews
 from api.deps import get_db, require_admin
 from api.review_schemas import AdminClaim, ReleaseRequest
 from models.user import User
@@ -25,5 +25,18 @@ def release_claim(
     db: Session = Depends(get_db),
 ):
     reviews.admin_release(db, admin, stage_id, body.comment if body else None, request=request)
+    db.commit()
+    return reviews.held_claims(db)
+
+
+@router.post("/print/{print_request_id}/release", response_model=list[AdminClaim])
+def release_print_claim(
+    print_request_id: int,
+    request: Request,
+    body: ReleaseRequest | None = None,
+    admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    printing.admin_release(db, admin, print_request_id, body.comment if body else None, request=request)
     db.commit()
     return reviews.held_claims(db)

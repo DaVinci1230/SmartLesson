@@ -35,6 +35,7 @@ class ReviewQueueItem(BaseModel):
 class ReviewCounts(BaseModel):
     waiting: int
     in_progress: int
+    done_this_week: int  # decided by me in the last 7 days
 
 
 class ReviewDetail(BaseModel):
@@ -65,9 +66,11 @@ class ReleaseRequest(BaseModel):
 
 
 class AdminClaim(BaseModel):
-    """Admin view of a held claim -- ids and people only, no exam content."""
+    """Admin view of a held claim -- ids and people only, no exam content.
+    kind="review": id is a review_stages id; kind="print": a print_requests id."""
 
-    stage_id: int
+    kind: Literal["review", "print"]
+    id: int
     stage: StageName
     submission_id: int
     version_no: int

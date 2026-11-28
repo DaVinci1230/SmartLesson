@@ -51,6 +51,7 @@ function buildSteps(detail: SubmissionDetail, version: VersionInfo): Step[] {
               label,
               state: pr.status === "printed" ? "done" : "current",
               caption: `${PRINT_STATUS_LABEL[pr.status]} · ${pr.copies} copies`,
+              actor: pr.printed_by?.full_name,
               when: pr.printed_at,
             }
           : { key: name, label, state: "upcoming", caption: "Not started" }

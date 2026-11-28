@@ -53,6 +53,7 @@ export interface PrintRequestInfo {
   status: PrintStatus;
   copies: number;
   printed_at: string | null;
+  printed_by: ActorRef | null;
 }
 
 export interface VersionInfo {

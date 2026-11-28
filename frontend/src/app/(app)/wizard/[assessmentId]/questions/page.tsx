@@ -17,6 +17,7 @@ import {
 } from "@/lib/api/questions";
 import { ApiError } from "@/lib/api-client";
 import { cn, downloadBlob } from "@/lib/utils";
+import { useWizardSubmission } from "@/lib/wizard/submission-context";
 import type { TOSResponse } from "@/types/tos";
 import type { MissingSlot, QuestionResponse } from "@/types/question";
 
@@ -59,6 +60,8 @@ interface PageError {
 
 export default function QuestionsStepPage() {
   const { assessmentId } = useParams<{ assessmentId: string }>();
+  // Frozen under review / approved: no (re)generation. The API answers 409 anyway.
+  const { locked } = useWizardSubmission();
   const [tos, setTos] = useState<TOSResponse | null>(null);
   const [tosExists, setTosExists] = useState<boolean | null>(null);
   const [questions, setQuestions] = useState<QuestionResponse[]>([]);
@@ -224,7 +227,8 @@ export default function QuestionsStepPage() {
               variant="primary"
               onClick={() => void handleGenerate()}
               loading={generating}
-              disabled={!tosExists}
+              disabled={!tosExists || locked}
+              title={locked ? "Locked while under review" : undefined}
             >
               <Sparkles className="h-4 w-4" aria-hidden="true" />
               {generating ? "Generating…" : questions.length > 0 ? "Regenerate all" : "Generate Questions"}
@@ -314,6 +318,7 @@ export default function QuestionsStepPage() {
                         variant="secondary"
                         className="h-8 px-3 text-xs"
                         onClick={() => void handleRetryMissing()}
+                        disabled={locked}
                         loading={retryingMissing}
                       >
                         <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
@@ -339,6 +344,7 @@ export default function QuestionsStepPage() {
                           key={q.question_number}
                           question={q}
                           regenerating={regeneratingIds.has(q.question_number)}
+                          locked={locked}
                           error={rowErrors[q.question_number]}
                           onRegenerate={() => void handleRegenerate(q.question_number)}
                         />
@@ -365,11 +371,13 @@ export default function QuestionsStepPage() {
 function QuestionCard({
   question,
   regenerating,
+  locked,
   error,
   onRegenerate,
 }: {
   question: QuestionResponse;
   regenerating: boolean;
+  locked?: boolean;
   error?: string;
   onRegenerate: () => void;
 }) {
@@ -386,9 +394,9 @@ function QuestionCard({
         <button
           type="button"
           onClick={onRegenerate}
-          disabled={regenerating}
+          disabled={regenerating || locked}
           aria-label="Regenerate this question"
-          title="Regenerate this question"
+          title={locked ? "Locked while under review" : "Regenerate this question"}
           className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-surface-hover hover:text-foreground disabled:cursor-not-allowed disabled:opacity-60"
         >
           <RefreshCw className={cn("h-4 w-4", regenerating && "animate-spin")} aria-hidden="true" />

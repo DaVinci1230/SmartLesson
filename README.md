@@ -116,7 +116,7 @@ Authorization is enforced by router-level `require_roles(...)` dependencies on t
 
 ## Exam approval workflow
 
-Faculty → Program Head (of the faculty's program) → QA Officer → Academic Office → Custodian (print). Implemented so far: the author side (Phase B) and the review stages (Phase C); the custodian's print queue is Phase D.
+Faculty → Program Head (of the faculty's program) → QA Officer → Academic Office → Custodian (print). Implemented end to end: author side (Phase B), review stages (Phase C), custodian print queue (Phase D) and notifications + role dashboards (Phase E).
 
 - **Readiness** — `GET /api/assessments/{id}/submission-readiness`: course details (code, title, exam term), TOS generated, every TOS slot has a question.
 - **Submit** — `POST /api/assessments/{id}/submit` `{copies_requested, faculty_note?}`: in one transaction, freezes a snapshot of the whole exam into `submission_versions` (SHA-256 `content_hash` of canonical JSON), opens the first review stage (`program_head`, or straight to `qa_officer` with a recorded *skip* when the submitter is a program head), and records the action + an audit entry (no exam content).
@@ -134,13 +134,17 @@ Faculty → Program Head (of the faculty's program) → QA Officer → Academic 
 - **Deny** — claimer only, comment of at least 10 characters; submission `denied`, editing unlocks, no later stages. A resubmission is the next version and always restarts at the first stage (Program Head, or QA Officer when the submitter is a program head).
 - Submitting is refused (409) while the faculty's program has no active Program Head. Withdrawing marks the still-pending stage `cancelled`.
 
+**Print queue** (`/api/print-queue`, custodians): global Waiting / Printing / Done queue of approved exams (rows: course, faculty, program, version, copies confirmed, approved date — no question content). Claim → *Printing*; only the claimer can download and mark printed; admins can release a print claim from the Review Claims page. `GET /api/print-queue/{id}/test-paper?format=pdf|docx` is the **test paper only** — answer fields are blanked and the answer-key section is switched off (`services/snapshot_export.render_test_paper`); every download is audited. **Mark printed** sets the job and the submission to `printed`.
+
+**Notifications** (`/api/notifications`, every user, own rows only): submitted/resubmitted → first-stage users; claimed → faculty; approved → faculty + next-stage users; denied → faculty (stage and role, never the comment); confirm & forward → faculty + all custodians; printed → faculty; admin claim release → that stage's users. Only active users are notified, never the actor. Bodies carry identifiers only (course code, term, version, stage/role names, copies) — never questions, answers, outcomes, comments or notes. The topbar bell polls every 30 s.
+
 `submission_versions` and `review_actions` are immutable at the database level (triggers reject UPDATE/DELETE/TRUNCATE), and an assessment with review history can't be deleted.
 
 ## Repository layout
 
 ```
 api/            FastAPI app: routers, schemas, auth, audit log helper
-alembic/        Database migrations (0001 baseline, 0002 roles/programs/audit, 0003 review workflow, 0004 review stages/print requests)
+alembic/        Database migrations (0001 baseline, 0002 roles/programs/audit, 0003 review workflow, 0004 review stages/print requests, 0005 notifications)
 scripts/        Operational CLIs (reset_admin, reassign_assessments)
 services/       Business logic (PDF/syllabus extraction, TOS/TQS generation, export)
 core/           Configuration, database engine/startup checks

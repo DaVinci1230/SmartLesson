@@ -8,6 +8,7 @@ import { Card, CardDescription, CardTitle } from "@/components/ui/card";
 import { ErrorBanner } from "@/components/ui/error-banner";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Badge } from "@/components/ui/badge";
+import { StatTile } from "@/components/ui/stat";
 import { SubmitDialog } from "@/components/submission/submit-dialog";
 import { canSubmitFrom, reviewSummaryText, reviewTone } from "@/lib/review";
 import { createAssessment, deleteAssessment, listAssessments } from "@/lib/api/assessments";
@@ -99,6 +100,16 @@ export default function DashboardPage() {
 
   const pendingDelete = assessments?.find((a) => a.id === pendingDeleteId) ?? null;
 
+  // Role dashboard: where each of my exams stands in the approval workflow.
+  const tally = (pred: (a: AssessmentResponse) => boolean) => (assessments ? assessments.filter(pred).length : null);
+  const counts = {
+    drafts: tally((a) => !a.review || a.review.status === "withdrawn"),
+    review: tally((a) => a.review?.status === "in_review"),
+    returned: tally((a) => a.review?.status === "denied"),
+    approved: tally((a) => a.review?.status === "approved"),
+    printed: tally((a) => a.review?.status === "printed"),
+  };
+
   return (
     <div className="animate-fade-in-up space-y-10">
       <div className="space-y-2">
@@ -107,6 +118,14 @@ export default function DashboardPage() {
         </h1>
         <p className="max-w-md text-sm text-muted-foreground">Pick a module to get started.</p>
       </div>
+
+      <section aria-label="My exams by status" className="grid grid-cols-2 gap-4 sm:grid-cols-5">
+        <StatTile label="Drafts" value={counts.drafts} />
+        <StatTile label="Under review" value={counts.review} tone="primary" />
+        <StatTile label="Returned" value={counts.returned} tone="danger" />
+        <StatTile label="Approved" value={counts.approved} tone="success" />
+        <StatTile label="Printed" value={counts.printed} tone="success" />
+      </section>
 
       <section className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">

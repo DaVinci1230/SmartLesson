@@ -3,6 +3,7 @@ from . import (  # noqa: F401 -- side effect: registers model classes on Base.me
     audit_log,
     bloom_config,
     lesson,
+    notification,
     outcome,
     program,
     question,

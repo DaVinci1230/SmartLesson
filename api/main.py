@@ -6,7 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from core.config import FRONTEND_ORIGIN
 from core.database import init_db
 from services.ai_provider import get_provider_status
-from api.routers import admin_audit, admin_programs, admin_reviews, admin_users, auth, reviews
+from api.routers import admin_audit, admin_programs, admin_reviews, admin_users, auth, notifications, print_queue, reviews
 from api.routers import (
     assessment_bloom,
     assessment_course,
@@ -65,6 +65,12 @@ app.include_router(admin_reviews.router)
 
 # Reviewer queues/actions: program_head, qa_officer, academic_office.
 app.include_router(reviews.router)
+
+# Custodian print queue.
+app.include_router(print_queue.router)
+
+# Every signed-in user's own notifications.
+app.include_router(notifications.router)
 
 # DB-backed routes under /api/assessments/... -- authors only (faculty +
 # program_head), via router-level require_author on every assessment router.

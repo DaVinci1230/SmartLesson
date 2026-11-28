@@ -70,6 +70,7 @@ class PrintRequestInfo(BaseModel):
     status: PrintStatus
     copies: int
     printed_at: Optional[datetime] = None
+    printed_by: Optional["ActorRef"] = None
 
 
 class VersionInfo(BaseModel):

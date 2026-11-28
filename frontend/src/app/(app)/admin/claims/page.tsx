@@ -33,7 +33,7 @@ export default function AdminClaimsPage() {
     setWorking(true);
     setError(null);
     try {
-      setClaims(await adminReleaseClaim(releasing.stage_id, reason.trim()));
+      setClaims(await adminReleaseClaim(releasing, reason.trim()));
       setReleasing(null);
       setReason("");
     } catch (err) {
@@ -50,7 +50,7 @@ export default function AdminClaimsPage() {
       <div className="space-y-1">
         <h1 className="font-display text-2xl font-semibold tracking-tight text-foreground">Review claims</h1>
         <p className="text-sm text-muted-foreground">
-          Items a reviewer has claimed and not yet decided. Releasing puts the item back in that stage&apos;s Waiting queue;
+          Review items and print jobs someone has claimed and not finished. Releasing puts the item back in that stage&apos;s Waiting queue;
           it&apos;s recorded in the audit log and the submission&apos;s history.
         </p>
       </div>
@@ -78,12 +78,12 @@ export default function AdminClaimsPage() {
             </thead>
             <tbody className="divide-y divide-border bg-elevated">
               {claims.map((c) => (
-                <tr key={c.stage_id}>
+                <tr key={`${c.kind}-${c.id}`}>
                   <td className="px-4 py-3 text-foreground">
                     #{c.submission_id} · v{c.version_no}
                     <p className="text-xs text-muted-foreground">{c.program_code}</p>
                   </td>
-                  <td className="px-4 py-3 text-foreground">{STAGE_LABEL[c.stage]}</td>
+                  <td className="px-4 py-3 text-foreground">{c.kind === "print" ? "Printing (Custodian)" : STAGE_LABEL[c.stage]}</td>
                   <td className="px-4 py-3 text-foreground">{c.claimed_by.full_name}</td>
                   <td className="px-4 py-3 text-xs text-muted-foreground">{formatDateTime(c.claimed_at)}</td>
                   <td className="px-4 py-3 text-right">

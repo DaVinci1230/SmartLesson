@@ -82,6 +82,16 @@ export default function AdminOverviewPage() {
             </div>
           </section>
 
+          <section className="space-y-3">
+            <h2 className="font-display text-lg font-semibold text-foreground">Workflow</h2>
+            <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+              <Stat label="Waiting > 3 days" value={summary.waiting_over_3_days} />
+              <Stat label="Open claims" value={summary.open_claims} href="/admin/claims" />
+              <Stat label="Programs without head" value={summary.programs_without_head.length} href="/admin/programs" />
+              <Stat label="Active programs" value={summary.programs_active} href="/admin/programs" />
+            </div>
+          </section>
+
           <section className="grid grid-cols-1 gap-6 lg:grid-cols-2">
             <Card className="space-y-4">
               <div className="space-y-1">

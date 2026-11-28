@@ -9,14 +9,14 @@ Every state change is one transaction with its review_actions row(s) and an
 audit_log entry (ids/workflow facts only, never exam content); callers commit.
 Stage rows are locked FOR UPDATE, so two reviewers can't both claim or act.
 """
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Optional
 
 from fastapi import HTTPException, status
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
-from api import audit
+from api import audit, notifications
 from api.review_schemas import AdminClaim, ReviewCounts, ReviewDetail, ReviewQueueItem
 from api.submission_schemas import ActorRef, PrintRequestInfo
 from api.submissions import submission_detail
@@ -182,9 +182,13 @@ def queue(db: Session, user: User, tab: str) -> list[ReviewQueueItem]:
 
 def counts(db: Session, user: User) -> ReviewCounts:
     base = _live(_scope_filters(_queue_query(db), user))
+    week_ago = datetime.now(timezone.utc) - timedelta(days=7)
     return ReviewCounts(
         waiting=base.filter(ReviewStage.status == "pending").count(),
         in_progress=base.filter(ReviewStage.status == "on_process", ReviewStage.claimed_by == user.id).count(),
+        done_this_week=db.query(func.count(ReviewStage.id))
+        .filter(ReviewStage.acted_by == user.id, ReviewStage.acted_at >= week_ago)
+        .scalar(),
     )
 
 
@@ -262,6 +266,7 @@ def claim(db: Session, user: User, stage_id: int, request=None) -> None:
     stage.claimed_by = user.id
     _record(db, sub, version, stage.stage, user, "claim", from_status="pending", to_status="on_process")
     _audit(db, audit.REVIEW_CLAIMED, user, sub, version, stage.stage, request)
+    notifications.on_claimed(db, sub, version, stage.stage, actor=user)
 
 
 def _release(db: Session, actor: User, stage, version, sub, comment: Optional[str], request) -> None:
@@ -282,6 +287,7 @@ def admin_release(db: Session, admin: User, stage_id: int, comment: Optional[str
     if not _is_live(stage, version, sub) or stage.status != "on_process":
         raise _conflict("That item isn't currently claimed.")
     _release(db, admin, stage, version, sub, (comment or "").strip() or "Claim released by an administrator.", request)
+    notifications.on_claim_released(db, sub, version, stage.stage, actor=admin)
 
 
 def approve(db: Session, user: User, stage_id: int, comment: Optional[str], request=None) -> None:
@@ -311,6 +317,7 @@ def approve(db: Session, user: User, stage_id: int, comment: Optional[str], requ
             db, audit.REVIEW_APPROVED, user, sub, version, stage.stage, request,
             next_stage="custodian", copies_confirmed=version.copies_requested, print_request_id=pr.id,
         )
+        notifications.on_forwarded_to_print(db, sub, version, version.copies_requested, actor=user)
         return
 
     next_stage = NEXT_STAGE[stage.stage]
@@ -318,6 +325,7 @@ def approve(db: Session, user: User, stage_id: int, comment: Optional[str], requ
     db.add(ReviewStage(version_id=version.id, stage=next_stage, seq=STAGE_SEQ[next_stage], status="pending"))
     sub.current_stage = next_stage
     _audit(db, audit.REVIEW_APPROVED, user, sub, version, stage.stage, request, next_stage=next_stage)
+    notifications.on_approved(db, sub, version, stage.stage, next_stage, actor=user)
 
 
 def deny(db: Session, user: User, stage_id: int, comment: str, request=None) -> None:
@@ -337,12 +345,16 @@ def deny(db: Session, user: User, stage_id: int, comment: str, request=None) -> 
     sub.status = "denied"
     _record(db, sub, version, stage.stage, user, "deny", from_status="on_process", to_status="denied", comment=comment)
     _audit(db, audit.REVIEW_DENIED, user, sub, version, stage.stage, request)
+    notifications.on_denied(db, sub, version, stage.stage, actor=user)
 
 
 # ------------------------------------------------------------------ admin
 
 
 def held_claims(db: Session) -> list[AdminClaim]:
+    """Review-stage claims and custodian print claims currently held."""
+    from api.printing import _claimed_at as print_claimed_at, held_print_claims
+
     rows = (
         db.query(ReviewStage, SubmissionVersion.version_no, ExamSubmission)
         .join(SubmissionVersion, SubmissionVersion.id == ReviewStage.version_id)
@@ -362,13 +374,28 @@ def held_claims(db: Session) -> list[AdminClaim]:
         u = users.get(stage.claimed_by)
         out.append(
             AdminClaim(
-                stage_id=stage.id,
+                kind="review",
+                id=stage.id,
                 stage=stage.stage,
                 submission_id=sub.id,
                 version_no=version_no,
                 program_code=programs.get(sub.program_id, ""),
                 claimed_by=ActorRef(id=stage.claimed_by, full_name=u.full_name if u else "?", role=u.role if u else ""),
                 claimed_at=_claimed_at(db, stage),
+            )
+        )
+    for pr, version, sub in held_print_claims(db):
+        u = db.get(User, pr.claimed_by)
+        out.append(
+            AdminClaim(
+                kind="print",
+                id=pr.id,
+                stage="custodian",
+                submission_id=sub.id,
+                version_no=version.version_no,
+                program_code=programs.get(sub.program_id, ""),
+                claimed_by=ActorRef(id=pr.claimed_by, full_name=u.full_name if u else "?", role=u.role if u else ""),
+                claimed_at=print_claimed_at(db, version.id),
             )
         )
     return out

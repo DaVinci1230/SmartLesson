@@ -12,12 +12,14 @@ import {
   History,
   LayoutDashboard,
   Presentation,
+  Printer,
   ScrollText,
   Users,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useCurrentUser } from "@/lib/session";
 import { getReviewCounts } from "@/lib/api/reviews";
+import { getPrintCounts } from "@/lib/api/print-queue";
 import { DATA_CHANGED_EVENT } from "@/lib/api-client";
 import { ACTIVE_REVIEWER_ROLES } from "@/lib/roles";
 import type { Role } from "@/types/auth";
@@ -49,6 +51,7 @@ const AUTHOR_NAV: NavItem[] = [
 ];
 
 const REVIEWS: NavItem = { label: "Reviews", href: "/reviews", icon: ClipboardCheck };
+const PRINT_QUEUE: NavItem = { label: "Print Queue", href: "/print-queue", icon: Printer };
 
 const ADMIN_NAV: NavItem[] = [
   { label: "Overview", href: "/admin", icon: LayoutDashboard, exact: true },
@@ -67,18 +70,20 @@ function navFor(role: Role): NavItem[] {
       return AUTHOR_NAV;
     case "program_head":
       return [...AUTHOR_NAV.slice(0, 2), REVIEWS, ...AUTHOR_NAV.slice(2)];
+    case "custodian":
+      return [PRINT_QUEUE];
     default:
       return [REVIEWS];
   }
 }
 
-/** Number of items waiting at the user's review stage (null for non-reviewers). */
-function useWaitingCount(enabled: boolean): number | null {
+/** Items waiting at the user's stage: review queue, or print queue for custodians. */
+function useWaitingCount(kind: "review" | "print" | null): number | null {
   const [count, setCount] = useState<number | null>(null);
   useEffect(() => {
-    if (!enabled) return;
+    if (!kind) return;
     const load = () =>
-      getReviewCounts()
+      (kind === "print" ? getPrintCounts() : getReviewCounts())
         .then((c) => setCount(c.waiting))
         .catch(() => undefined);
     load();
@@ -88,7 +93,7 @@ function useWaitingCount(enabled: boolean): number | null {
       window.removeEventListener(DATA_CHANGED_EVENT, load);
       window.clearInterval(timer);
     };
-  }, [enabled]);
+  }, [kind]);
   return count;
 }
 
@@ -96,7 +101,9 @@ function useWaitingCount(enabled: boolean): number | null {
 export function Sidebar() {
   const pathname = usePathname();
   const user = useCurrentUser();
-  const waiting = useWaitingCount(ACTIVE_REVIEWER_ROLES.includes(user.role));
+  const waiting = useWaitingCount(
+    ACTIVE_REVIEWER_ROLES.includes(user.role) ? "review" : user.role === "custodian" ? "print" : null
+  );
 
   return (
     <aside className="sticky top-16 h-[calc(100vh-4rem)] w-60 shrink-0 border-r border-border bg-surface">
@@ -137,7 +144,7 @@ export function Sidebar() {
             >
               <Icon className="h-4 w-4" aria-hidden="true" />
               <span className="flex-1">{item.label}</span>
-              {item.href === "/reviews" && waiting !== null && waiting > 0 && (
+              {(item.href === "/reviews" || item.href === "/print-queue") && waiting !== null && waiting > 0 && (
                 <span
                   className={cn(
                     "rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums",
